@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>자금 플래너 | 가계부 & 단기·중기·장기 자금 계획</title>
 <style>
-:root{--bg:#f4f6f5;--card:#fff;--ink:#1f2a24;--sub:#66736b;--line:#e1e7e3;--pri:#1b6b4f;--pri2:#e3f1ea;--inc:#2563eb;--exp:#dc4c3e;--sav:#d98a1c;--short:#0ea5a4;--mid:#6366f1;--long:#b45309}
+:root{--bg:#f4f6f5;--card:#fff;--ink:#1f2a24;--sub:#66736b;--line:#e1e7e3;--pri:#1b6b4f;--pri2:#e3f1ea;--inc:#2563eb;--exp:#dc4c3e;--sav:#d98a1c;--short:#0ea5a4;--mid:#6366f1;--long:#b45309;--debt:#7c3aed}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Pretendard","Malgun Gothic","맑은 고딕",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
 header{background:var(--pri);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:10;box-shadow:0 2px 10px rgba(0,0,0,.08)}
@@ -30,7 +30,7 @@ main{max-width:1200px;margin:0 auto;padding:20px}
 .kpi .v{font-size:22px;font-weight:800;margin-top:6px;letter-spacing:-.3px}
 .kpi .s{font-size:12px;color:var(--sub);margin-top:4px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
-.dot.inc{background:var(--inc)}.dot.exp{background:var(--exp)}.dot.sav{background:var(--sav)}.dot.pri{background:var(--pri)}
+.dot.inc{background:var(--inc)}.dot.exp{background:var(--exp)}.dot.sav{background:var(--sav)}.dot.pri{background:var(--pri)}.dot.debt{background:var(--debt)}
 .btn{background:var(--pri);color:#fff;border:0;border-radius:9px;padding:9px 16px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px;white-space:nowrap}
 .btn:hover{filter:brightness(1.08)}
 .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
@@ -38,8 +38,9 @@ main{max-width:1200px;margin:0 auto;padding:20px}
 .btn.sm{padding:6px 10px;font-size:12.5px}
 .row-between{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .row-between h3{margin:0}
-.form{display:grid;grid-template-columns:150px 130px 170px 150px 1fr auto auto;gap:10px;align-items:end}
-@media(max-width:1000px){.form{grid-template-columns:1fr 1fr}}
+.form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.form label{width:150px}
+.form label.grow{flex:1;min-width:180px}
 label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--sub)}
 input,select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;min-width:0}
 input:focus,select:focus{outline:2px solid var(--pri2);border-color:var(--pri)}
@@ -52,9 +53,9 @@ tr:hover td{background:#fafcfb}
 tfoot td{font-weight:700;background:#f6f9f7}
 .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap}
 .b-income{background:#e8efff;color:var(--inc)}.b-expense{background:#fdecea;color:var(--exp)}.b-saving{background:#fdf3e3;color:var(--sav)}
-.b-done{background:#dcfce7;color:#166534}.b-late{background:#fee2e2;color:#991b1b}
+.b-done{background:#dcfce7;color:#166534}.b-late{background:#fee2e2;color:#991b1b}.b-debt{background:#f1e9ff;color:var(--debt)}
 .pr-high{background:#fde2e1;color:#b42318}.pr-mid{background:#eef2f6;color:#475467}.pr-low{background:#f2f4f7;color:#98a2b3}
-.amt-income{color:var(--inc)}.amt-expense{color:var(--exp)}.amt-saving{color:var(--sav)}
+.amt-income{color:var(--inc)}.amt-expense{color:var(--exp)}.amt-saving{color:var(--sav)}.amt-debt{color:var(--debt)}
 .pbar{height:8px;background:#edf1ee;border-radius:6px;overflow:hidden}
 .pbar>i{display:block;height:100%;border-radius:6px}
 .sub{color:var(--sub)}
@@ -135,7 +136,7 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 30px}
 const KEY = 'fundplanner.v1';
 const DEF_CAT = {
   income: ['급여', '상여', '부수입', '금융수입', '기타수입'],
-  expense: ['식비', '주거·관리비', '통신', '교통', '생활용품', '의료·건강', '교육', '문화·여가', '경조사', '보험', '대출상환', '기타지출']
+  expense: ['식비', '주거·관리비', '통신', '교통', '생활용품', '의료·건강', '교육', '문화·여가', '경조사', '보험', '기타지출']
 };
 const TERM = {
   short: { n: '단기', d: '1년 이내', c: 'var(--short)', hex: '#0ea5a4', tip: '비상금, 여행, 경조사 등 · CMA·파킹통장·자유적금처럼 바로 꺼낼 수 있는 곳' },
@@ -143,11 +144,13 @@ const TERM = {
   long:  { n: '장기', d: '5년 이상', c: 'var(--long)',  hex: '#b45309', tip: '주택, 노후, 자녀 교육 등 · 연금저축·IRP·ETF처럼 장기 복리 효과를 누릴 수 있는 곳' }
 };
 const PR = { high: '우선순위 높음', mid: '보통', low: '낮음' };
-const TYPE = { income: '수입', expense: '지출', saving: '목표 적립' };
+const TYPE = { income: '수입', expense: '지출', saving: '목표 적립', debt: '부채 상환' };
+const DEBT_KIND = ['주택담보대출', '전세자금대출', '신용대출', '학자금대출', '자동차 할부', '카드론·현금서비스', '마이너스통장', '개인 간 차용', '기타 부채'];
+const METHOD = { annuity: '원리금균등', equal: '원금균등', bullet: '만기일시' };
 const PAL = ['#1b6b4f','#2563eb','#dc4c3e','#d98a1c','#7c3aed','#0ea5a4','#db2777','#65a30d','#0891b2','#a16207','#64748b','#9333ea'];
 
 const clone = o => JSON.parse(JSON.stringify(o));
-function blank() { return { tx: [], budgets: {}, goals: [], cats: clone(DEF_CAT) }; }
+function blank() { return { tx: [], budgets: {}, goals: [], debts: [], cats: clone(DEF_CAT) }; }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -192,8 +195,8 @@ function closeDlg() { $('#dlg').close(); }
 /* ================= 계산 ================= */
 const monthTx = ym => S.tx.filter(t => t.date.slice(0, 7) === ym);
 function sums(ym) {
-  const r = { inc: 0, exp: 0, sav: 0 };
-  monthTx(ym).forEach(t => { if (t.type === 'income') r.inc += t.amount; else if (t.type === 'expense') r.exp += t.amount; else r.sav += t.amount; });
+  const r = { inc: 0, exp: 0, sav: 0, debt: 0 };
+  monthTx(ym).forEach(t => { if (t.type === 'income') r.inc += t.amount; else if (t.type === 'expense') r.exp += t.amount; else if (t.type === 'debt') r.debt += t.amount; else r.sav += t.amount; });
   return r;
 }
 function monthsLeft(date) {
@@ -217,11 +220,46 @@ function reqMonthly(g) {
   const f = Math.pow(1 + r, n);
   return Math.max(0, (g.target - c * f) * r / (f - 1));
 }
-/* 최근 3개월 평균 여유자금 (수입 - 지출) */
+/* 최근 3개월 평균 여유자금 (수입 - 지출 - 부채 상환) */
 function avgSurplus() {
   let tot = 0, c = 0;
-  for (let k = 0; k < 3; k++) { const s = sums(addMonth(cur, -k)); if (s.inc || s.exp) { tot += s.inc - s.exp; c++; } }
+  for (let k = 0; k < 3; k++) { const s = sums(addMonth(cur, -k)); if (s.inc || s.exp) { tot += s.inc - s.exp - s.debt; c++; } }
   return c ? tot / c : 0;
+}
+function avgIncome() {
+  let tot = 0, c = 0;
+  for (let k = 0; k < 3; k++) { const s = sums(addMonth(cur, -k)); if (s.inc || s.exp) { tot += s.inc; c++; } }
+  return c ? tot / c : 0;
+}
+/* 부채: 등록 잔액 - 상환 원금 */
+const debtTx = d => S.tx.filter(t => t.type === 'debt' && t.debtId === d.id);
+const debtRepaid = d => debtTx(d).reduce((a, t) => a + Math.max(0, t.amount - (t.interest || 0)), 0);
+const debtPaidInterest = d => debtTx(d).reduce((a, t) => a + (t.interest || 0), 0);
+const debtCur = d => Math.max(0, (+d.balance || 0) - debtRepaid(d));
+const debtBase = d => +d.principal || +d.balance || 0;
+function suggestPayment(d) {
+  const B = debtCur(d), r = (+d.rate || 0) / 1200;
+  if (!B) return 0;
+  if (d.method === 'bullet') return B * r;
+  if (!d.maturity) return 0;
+  const n = Math.max(1, monthsLeft(d.maturity));
+  if (d.method === 'equal') return B / n + B * r;
+  return r ? B * r / (1 - Math.pow(1 + r, -n)) : B / n;
+}
+const debtPay = d => debtCur(d) > 0 ? (+d.payment || suggestPayment(d)) : 0;
+const monthlyDebtPay = () => S.debts.reduce((a, d) => a + debtPay(d), 0);
+const totalDebt = () => S.debts.reduce((a, d) => a + debtCur(d), 0);
+/* 예상 완제 시점과 남은 이자 (현재 금리·월 상환액 유지 가정) */
+function payoff(d) {
+  const B = debtCur(d), r = (+d.rate || 0) / 1200, P = +d.payment || suggestPayment(d);
+  if (!B) return { done: true };
+  if (d.method === 'bullet') { const n = d.maturity ? monthsLeft(d.maturity) : 0; return { n, date: d.maturity || '-', interest: B * r * n }; }
+  if (!P) return { unknown: true };
+  if (P <= B * r) return { never: true };
+  let n, interest;
+  if (d.method === 'equal') { const pp = P - B * r; n = Math.ceil(B / pp); interest = Math.max(0, r * (B * n - pp * n * (n - 1) / 2)); }
+  else { n = r ? Math.ceil(-Math.log(1 - r * B / P) / Math.log(1 + r)) : Math.ceil(B / P); interest = Math.max(0, P * n - B); }
+  return { n, date: addMonth(todayYM(), n), interest };
 }
 /* 직전 3개월 분류별 평균 지출 */
 function avgByCat() {
@@ -235,13 +273,13 @@ function avgByCat() {
 }
 
 /* ================= 화면 공통 ================= */
-const VIEWS = [['dash', '대시보드'], ['ledger', '가계부'], ['budget', '예산'], ['plan', '자금 계획'], ['settings', '설정·백업']];
+const VIEWS = [['dash', '대시보드'], ['ledger', '가계부'], ['budget', '예산'], ['plan', '자금 계획'], ['debt', '부채'], ['settings', '설정·백업']];
 function go(v) { view = v; editingId = null; render(); window.scrollTo(0, 0); }
 function shiftMonth(k) { cur = addMonth(cur, k); render(); }
 function render() {
   $('#nav').innerHTML = VIEWS.map(([k, n]) => `<button class="${view === k ? 'on' : ''}" onclick="go('${k}')">${n}</button>`).join('');
   $('#monthPick').value = cur;
-  const f = { dash: vDash, ledger: vLedger, budget: vBudget, plan: vPlan, settings: vSettings }[view];
+  const f = { dash: vDash, ledger: vLedger, budget: vBudget, plan: vPlan, debt: vDebt, settings: vSettings }[view];
   $('#view').innerHTML = f();
   if (view === 'ledger') initLedger();
 }
@@ -249,26 +287,27 @@ const kpi = (lb, v, s, cls) => `<div class="card kpi"><div class="lb"><i class="
 
 /* ================= 대시보드 ================= */
 function vDash() {
-  if (!S.tx.length && !S.goals.length) {
+  if (!S.tx.length && !S.goals.length && !S.debts.length) {
     return `<div class="card welcome"><h2>자금 플래너에 오신 것을 환영합니다</h2>
       <p>수입·지출을 기록하고, 단기(1년 이내)·중기(1~5년)·장기(5년 이상) 자금 목표를 세워<br>매달 얼마를 모아야 하는지, 지금 계획이 현실적인지 한눈에 확인할 수 있습니다.</p>
-      <div class="inline"><button class="btn" onclick="loadSample()">샘플 데이터로 둘러보기</button><button class="btn ghost" onclick="go('plan')">목표부터 세우기</button><button class="btn ghost" onclick="go('ledger')">가계부 바로 쓰기</button></div></div>`;
+      <div class="inline"><button class="btn" onclick="loadSample()">샘플 데이터로 둘러보기</button><button class="btn ghost" onclick="go('plan')">목표부터 세우기</button><button class="btn ghost" onclick="go('ledger')">가계부 바로 쓰기</button><button class="btn ghost" onclick="go('debt')">부채 등록하기</button></div></div>`;
   }
   const s = sums(cur);
   const bud = S.cats.expense.reduce((a, c) => a + (+S.budgets[c] || 0), 0);
   const rate = s.inc ? (s.inc - s.exp) / s.inc * 100 : 0;
-  const left = s.inc - s.exp - s.sav;
+  const left = s.inc - s.exp - s.sav - s.debt;
   let h = `<div class="grid g4">
     ${kpi('수입', won(s.inc), ymLabel(cur) + ' 총 수입', 'inc')}
     ${kpi('지출', won(s.exp), bud ? `예산 ${won(bud)} 중 ${Math.round(s.exp / bud * 100)}% 사용` : '예산 미설정', 'exp')}
-    ${kpi('목표 적립', won(s.sav), `저축 여력 ${rate.toFixed(1)}% (수입 대비 수입-지출)`, 'sav')}
-    ${kpi('남은 여유자금', won(left), '수입 - 지출 - 목표 적립', left < 0 ? 'exp' : 'pri')}
+    ${kpi('적립·상환', won(s.sav + s.debt), `목표 적립 ${won(s.sav)} · 부채 상환 ${won(s.debt)}`, 'sav')}
+    ${kpi('남은 여유자금', won(left), `수입 - 지출 - 적립 - 상환 · 저축 여력 ${rate.toFixed(1)}%`, left < 0 ? 'exp' : 'pri')}
   </div>
   <div class="grid g2 mt">
     <div class="card"><h3>최근 6개월 수입·지출 추이</h3>${barChart()}</div>
     <div class="card"><h3>${ymLabel(cur)} 지출 구성</h3>${donut()}</div>
   </div>`;
   h += planSummary();
+  h += debtSummary();
   // 예산 경고 + 최근 거래
   const spent = {}; monthTx(cur).filter(t => t.type === 'expense').forEach(t => spent[t.category] = (spent[t.category] || 0) + t.amount);
   const warn = S.cats.expense.filter(c => +S.budgets[c] && spent[c] > S.budgets[c] * 0.8)
@@ -287,7 +326,7 @@ function vDash() {
 function barChart() {
   const ms = []; for (let k = 5; k >= 0; k--) ms.push(addMonth(cur, -k));
   const data = ms.map(m => Object.assign({ m }, sums(m)));
-  const max = Math.max(1, ...data.map(d => Math.max(d.inc, d.exp + d.sav)));
+  const max = Math.max(1, ...data.map(d => Math.max(d.inc, d.exp + d.sav + d.debt)));
   const W = 560, H = 230, pl = 52, pb = 26, pt = 10, ch = H - pb - pt, gw = (W - pl - 10) / 6;
   let g = '';
   for (let i = 0; i <= 4; i++) {
@@ -296,15 +335,16 @@ function barChart() {
   }
   data.forEach((d, i) => {
     const x = pl + i * gw + gw / 2, bw = Math.min(24, gw / 3), base = pt + ch;
-    const hI = ch * d.inc / max, hE = ch * d.exp / max, hS = ch * d.sav / max;
+    const hI = ch * d.inc / max, hE = ch * d.exp / max, hS = ch * d.sav / max, hD = ch * d.debt / max;
     g += `<rect x="${x - bw - 2}" y="${base - hI}" width="${bw}" height="${hI}" rx="3" fill="#2563eb"><title>수입 ${won(d.inc)}</title></rect>`;
     g += `<rect x="${x + 2}" y="${base - hE}" width="${bw}" height="${hE}" fill="#dc4c3e"><title>지출 ${won(d.exp)}</title></rect>`;
     g += `<rect x="${x + 2}" y="${base - hE - hS}" width="${bw}" height="${hS}" fill="#d98a1c"><title>목표 적립 ${won(d.sav)}</title></rect>`;
+    g += `<rect x="${x + 2}" y="${base - hE - hS - hD}" width="${bw}" height="${hD}" fill="#7c3aed"><title>부채 상환 ${won(d.debt)}</title></rect>`;
     const on = d.m === cur;
     g += `<text x="${x}" y="${H - 7}" text-anchor="middle" font-size="11.5" fill="${on ? '#1b6b4f' : '#66736b'}" font-weight="${on ? 700 : 400}">${+d.m.slice(5)}월</text>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>
-    <div class="legend"><span><i style="background:#2563eb"></i>수입</span><span><i style="background:#dc4c3e"></i>지출</span><span><i style="background:#d98a1c"></i>목표 적립</span></div>`;
+    <div class="legend"><span><i style="background:#2563eb"></i>수입</span><span><i style="background:#dc4c3e"></i>지출</span><span><i style="background:#d98a1c"></i>목표 적립</span><span><i style="background:#7c3aed"></i>부채 상환</span></div>`;
 }
 
 function donut() {
@@ -337,7 +377,7 @@ function planSummary() {
   }
   h += '</div>';
   if (!S.goals.length) h += `<div class="check info">아직 자금 목표가 없습니다. [자금 계획]에서 목표를 추가하면 매달 모아야 할 금액을 계산해 드립니다.</div>`;
-  else if (av <= 0 && req > 0) h += `<div class="check warn">최근 3개월 평균 여유자금(수입-지출)이 <b>${won(av)}</b>입니다. 목표 달성에 매달 <b>${won(req)}</b>이 필요하므로 지출 점검이 우선입니다.</div>`;
+  else if (av <= 0 && req > 0) h += `<div class="check warn">최근 3개월 평균 여유자금(수입-지출-부채 상환)이 <b>${won(av)}</b>입니다. 목표 달성에 매달 <b>${won(req)}</b>이 필요하므로 지출 점검이 우선입니다.</div>`;
   else if (av >= req) h += `<div class="check ok">최근 3개월 평균 여유자금 <b>${won(av)}</b>으로 목표 달성에 필요한 월 적립 합계 <b>${won(req)}</b>을 충당할 수 있습니다. 매달 <b>${won(av - req)}</b>의 여유가 있습니다.</div>`;
   else h += `<div class="check warn">목표 달성에 매달 <b>${won(req)}</b>이 필요하지만 최근 3개월 평균 여유자금은 <b>${won(av)}</b>입니다. 매달 <b>${won(req - av)}</b>이 부족하니 목표 기한 조정, 우선순위 재검토, 지출 절감을 검토해 보세요.</div>`;
   return h + '</div>';
@@ -348,15 +388,16 @@ function vLedger() {
   return `<div class="card"><h3 id="fTitle">거래 입력</h3>
     <div class="form">
       <label>날짜<input type="date" id="tDate"></label>
-      <label>구분<select id="tType" onchange="fillCat()"><option value="expense">지출</option><option value="income">수입</option><option value="saving">목표 적립</option></select></label>
-      <label id="tCatLb">분류<select id="tCat"></select></label>
+      <label>구분<select id="tType" onchange="fillCat()"><option value="expense">지출</option><option value="income">수입</option><option value="saving">목표 적립</option><option value="debt">부채 상환</option></select></label>
+      <label id="tCatLb">분류<select id="tCat" onchange="suggestInt()"></select></label>
       <label>금액(원)<input id="tAmt" inputmode="numeric" placeholder="0" oninput="fmtInput(this)" onkeydown="if(event.key==='Enter')saveTx()"></label>
-      <label>메모<input id="tMemo" placeholder="선택 입력" onkeydown="if(event.key==='Enter')saveTx()"></label>
+      <label id="tIntLb" style="display:none">그중 이자(원)<input id="tInt" inputmode="numeric" placeholder="0" oninput="fmtInput(this)"></label>
+      <label class="grow">메모<input id="tMemo" placeholder="선택 입력" onkeydown="if(event.key==='Enter')saveTx()"></label>
       <button class="btn" onclick="saveTx()" id="tSave">추가</button>
       <button class="btn ghost" id="tCancel" onclick="cancelEdit()" style="display:none">취소</button>
     </div></div>
   <div class="card mt"><div class="row-between"><h3>${ymLabel(cur)} 내역</h3>
-    <div class="filters"><div class="seg">${[['all', '전체'], ['income', '수입'], ['expense', '지출'], ['saving', '목표 적립']].map(([k, n]) => `<button class="${lf.type === k ? 'on' : ''}" onclick="lf.type='${k}';render()">${n}</button>`).join('')}</div>
+    <div class="filters"><div class="seg">${[['all', '전체'], ['income', '수입'], ['expense', '지출'], ['saving', '목표 적립'], ['debt', '부채 상환']].map(([k, n]) => `<button class="${lf.type === k ? 'on' : ''}" onclick="lf.type='${k}';render()">${n}</button>`).join('')}</div>
     <input placeholder="분류·메모 검색" value="${esc(lf.q)}" oninput="lf.q=this.value;drawTxTable()" style="width:170px"></div></div>
     <div id="txTable" class="tablewrap"></div></div>`;
 }
@@ -369,22 +410,33 @@ function fillCat(sel) {
   const t = $('#tType').value;
   let o;
   if (t === 'saving') o = S.goals.length ? S.goals.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('') : '<option value="">먼저 목표를 추가하세요</option>';
+  else if (t === 'debt') o = S.debts.length ? S.debts.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('') : '<option value="">먼저 [부채]에서 부채를 등록하세요</option>';
   else o = S.cats[t].map(c => `<option>${esc(c)}</option>`).join('');
   $('#tCat').innerHTML = o;
-  $('#tCatLb').firstChild.textContent = t === 'saving' ? '적립할 목표' : '분류';
+  $('#tCatLb').firstChild.textContent = t === 'saving' ? '적립할 목표' : t === 'debt' ? '상환할 부채' : '분류';
+  $('#tIntLb').style.display = t === 'debt' ? '' : 'none';
   if (sel !== undefined) $('#tCat').value = sel;
+  if (t === 'debt' && sel === undefined) suggestInt();
+}
+/* 부채 상환 입력 시 월 상환액·이자 기본값 채우기 */
+function suggestInt() {
+  if ($('#tType').value !== 'debt') return;
+  const d = S.debts.find(x => x.id === $('#tCat').value); if (!d) return;
+  const amt = Math.round(debtPay(d)), it = Math.min(amt, Math.round(debtCur(d) * (+d.rate || 0) / 1200));
+  if (!$('#tAmt').value && amt) $('#tAmt').value = amt.toLocaleString('ko-KR');
+  $('#tInt').value = it ? it.toLocaleString('ko-KR') : '';
 }
 function drawTxTable() {
   const q = lf.q.trim().toLowerCase();
   const L = monthTx(cur).filter(t => (lf.type === 'all' || t.type === lf.type) && (!q || (t.category + ' ' + (t.memo || '')).toLowerCase().includes(q)))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0));
   if (!L.length) { $('#txTable').innerHTML = '<div class="empty">내역이 없습니다.</div>'; return; }
-  const sum = { income: 0, expense: 0, saving: 0 }; L.forEach(t => sum[t.type] += t.amount);
+  const sum = { income: 0, expense: 0, saving: 0, debt: 0 }; L.forEach(t => sum[t.type] += t.amount);
   $('#txTable').innerHTML = `<table><thead><tr><th>날짜</th><th>구분</th><th>분류 / 목표</th><th>메모</th><th class="num">금액</th><th></th></tr></thead><tbody>
-    ${L.map(t => `<tr><td>${t.date}</td><td><span class="badge b-${t.type}">${TYPE[t.type]}</span></td><td>${esc(t.category)}</td><td class="sub">${esc(t.memo || '')}</td>
+    ${L.map(t => `<tr><td>${t.date}</td><td><span class="badge b-${t.type}">${TYPE[t.type]}</span></td><td>${esc(t.category)}</td><td class="sub">${esc(t.memo || '')}${t.type === 'debt' ? ` <span class="amt-debt">(원금 ${won(t.amount - (t.interest || 0))} · 이자 ${won(t.interest || 0)})</span>` : ''}</td>
       <td class="num amt-${t.type}">${t.type === 'income' ? '+' : '-'}${won(t.amount)}</td>
       <td class="num"><button class="btn sm ghost" onclick="editTx('${t.id}')">수정</button> <button class="btn sm danger" onclick="delTx('${t.id}')">삭제</button></td></tr>`).join('')}
-    </tbody><tfoot><tr><td colspan="6" class="num">수입 <span class="amt-income">${won(sum.income)}</span> · 지출 <span class="amt-expense">${won(sum.expense)}</span> · 목표 적립 <span class="amt-saving">${won(sum.saving)}</span> · ${L.length}건</td></tr></tfoot></table>`;
+    </tbody><tfoot><tr><td colspan="6" class="num">수입 <span class="amt-income">${won(sum.income)}</span> · 지출 <span class="amt-expense">${won(sum.expense)}</span> · 목표 적립 <span class="amt-saving">${won(sum.saving)}</span> · 부채 상환 <span class="amt-debt">${won(sum.debt)}</span> · ${L.length}건</td></tr></tfoot></table>`;
 }
 function saveTx() {
   const type = $('#tType').value, date = $('#tDate').value, amount = parse($('#tAmt').value), memo = $('#tMemo').value.trim();
@@ -392,8 +444,12 @@ function saveTx() {
   if (!date) return toast('날짜를 입력하세요');
   if (!amount) return toast('금액을 입력하세요');
   if (type === 'saving' && !catVal) return toast('먼저 [자금 계획]에서 목표를 추가하세요');
+  if (type === 'debt' && !catVal) return toast('먼저 [부채]에서 부채를 등록하세요');
+  const intr = type === 'debt' ? parse($('#tInt').value) : 0;
+  if (intr > amount) return toast('이자가 상환액보다 클 수 없습니다');
   const t = { id: editingId || uid(), ts: Date.now(), date, type, amount, memo };
   if (type === 'saving') { const g = S.goals.find(x => x.id === catVal); t.goalId = g.id; t.category = g.name; }
+  else if (type === 'debt') { const d = S.debts.find(x => x.id === catVal); t.debtId = d.id; t.category = d.name; t.interest = intr; }
   else t.category = catVal;
   if (editingId) { const i = S.tx.findIndex(x => x.id === editingId); S.tx[i] = t; toast('수정했습니다'); }
   else { S.tx.push(t); toast(`${TYPE[type]} ${won(amount)} 추가`); }
@@ -407,9 +463,10 @@ function saveTx() {
 function editTx(id) {
   const t = S.tx.find(x => x.id === id); if (!t) return;
   editingId = id;
-  $('#tType').value = t.type; fillCat(t.type === 'saving' ? t.goalId : t.category);
-  if (t.type !== 'saving' && !S.cats[t.type].includes(t.category)) { $('#tCat').insertAdjacentHTML('beforeend', `<option>${esc(t.category)}</option>`); $('#tCat').value = t.category; }
+  $('#tType').value = t.type; fillCat(t.type === 'saving' ? t.goalId : t.type === 'debt' ? t.debtId : t.category);
+  if (t.type !== 'saving' && t.type !== 'debt' && !S.cats[t.type].includes(t.category)) { $('#tCat').insertAdjacentHTML('beforeend', `<option>${esc(t.category)}</option>`); $('#tCat').value = t.category; }
   $('#tDate').value = t.date; $('#tAmt').value = t.amount.toLocaleString('ko-KR'); $('#tMemo').value = t.memo || '';
+  $('#tInt').value = t.interest ? t.interest.toLocaleString('ko-KR') : '';
   $('#fTitle').textContent = '거래 수정'; $('#tSave').textContent = '수정 저장'; $('#tCancel').style.display = '';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -461,7 +518,7 @@ function vPlan() {
     ${kpi('목표 금액 합계', won(tg), `목표 ${S.goals.length}개`, 'pri')}
     ${kpi('현재 적립액', won(cu), tg ? `전체 달성률 ${(cu / tg * 100).toFixed(1)}%` : '-', 'sav')}
     ${kpi('월 필요 적립 합계', won(req), '목표일까지 기대수익률 반영', 'exp')}
-    ${kpi('월 평균 여유자금', won(av), '최근 3개월 수입 - 지출', av >= req ? 'pri' : 'exp')}
+    ${kpi('월 평균 여유자금', won(av), '최근 3개월 수입 - 지출 - 부채 상환', av >= req ? 'pri' : 'exp')}
   </div>
   <div class="row-between mt"><h3 style="font-size:16px">목표별 자금 계획</h3><button class="btn" onclick="goalDlg()">+ 목표 추가</button></div>
   <div class="cols">`;
@@ -547,6 +604,127 @@ function saveContrib(id) {
   save(); closeDlg(); render(); toast(`${g.name}에 ${won(amount)} 적립`);
 }
 
+/* ================= 부채 ================= */
+const mini = (lb, v, cls) => `<div><div class="sub" style="font-size:12px">${lb}</div><div class="${cls || ''}" style="font-size:18px;font-weight:800;margin-top:4px">${v}</div></div>`;
+function ratioInfo() {
+  const mp = monthlyDebtPay(), inc = avgIncome(), r = inc ? mp / inc * 100 : 0;
+  return { mp, inc, r, label: !inc ? '수입 내역 필요' : r > 40 ? '부담이 큰 편 (40% 초과)' : r > 30 ? '주의 구간 (30~40%)' : '양호 (30% 이하)', cls: r > 40 ? 'exp' : r > 30 ? 'sav' : 'pri' };
+}
+function debtSummary() {
+  if (!S.debts.length) return '';
+  const tot = totalDebt(), ri = ratioInfo(), assets = S.goals.reduce((a, g) => a + goalCur(g), 0);
+  const top = S.debts.filter(d => debtCur(d) > 0).sort((a, b) => debtCur(b) - debtCur(a)).slice(0, 4);
+  return `<div class="card mt"><div class="row-between"><h3>부채 현황</h3><button class="btn sm ghost" onclick="go('debt')">부채 관리 →</button></div>
+    <div class="grid g4">${mini('총 부채 잔액', won(tot), 'amt-debt')}${mini('월 상환액', won(ri.mp))}${mini('수입 대비 상환 비율', ri.inc ? ri.r.toFixed(1) + '%' : '-', ri.r > 40 ? 'amt-expense' : '')}${mini('순자산 (추정)', won(assets - tot))}</div>
+    <div class="mt">${top.map(d => { const b = debtBase(d), p = b ? (b - debtCur(d)) / b * 100 : 0; return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;gap:8px"><b>${esc(d.name)} <span class="sub" style="font-weight:400">연 ${+d.rate || 0}%</span></b><span>${won(debtCur(d))} 남음 (상환 ${p.toFixed(0)}%)</span></div>${pbar(p, 'var(--debt)')}</div>`; }).join('') || '<div class="empty">남은 부채가 없습니다.</div>'}</div></div>`;
+}
+function vDebt() {
+  const L = [...S.debts].sort((a, b) => (debtCur(b) > 0) - (debtCur(a) > 0) || (+b.rate || 0) - (+a.rate || 0));
+  const tot = totalDebt(), orig = S.debts.reduce((a, d) => a + debtBase(d), 0), ri = ratioInfo();
+  const assets = S.goals.reduce((a, g) => a + goalCur(g), 0);
+  let h = `<div class="grid g4">
+    ${kpi('총 부채 잔액', won(tot), `남은 부채 ${S.debts.filter(d => debtCur(d) > 0).length}건 · 최초 대출금 ${man(orig)}원`, 'debt')}
+    ${kpi('월 상환액 합계', won(ri.mp), '원금 + 이자 (등록한 월 상환액 기준)', 'exp')}
+    ${kpi('수입 대비 상환 비율', ri.inc ? ri.r.toFixed(1) + '%' : '-', ri.label, ri.cls)}
+    ${kpi('순자산 (추정)', won(assets - tot), `목표 적립액 ${man(assets)}원 - 부채 ${man(tot)}원`, assets - tot < 0 ? 'exp' : 'pri')}
+  </div>
+  <div class="row-between mt"><h3 style="font-size:16px">부채 목록 <span class="sub" style="font-size:12px;font-weight:400">금리 높은 순</span></h3><button class="btn" onclick="debtDlg()">+ 부채 추가</button></div>`;
+  h += L.length ? `<div class="grid g2">${L.map(debtCard).join('')}</div>` : `<div class="card empty">등록된 부채가 없습니다. 대출, 할부, 카드론 등을 추가하면 잔액, 상환률, 예상 완제 시점을 관리해 드립니다.</div>`;
+  h += `<div class="card mt"><h3>부채 관리 안내</h3><div class="tip">
+    · <b>상환 기록</b>: 부채 카드의 [+ 상환] 또는 가계부에서 '부채 상환'으로 입력하면 원금분만큼 잔액이 줄고, 이자분은 따로 집계됩니다.<br>
+    · <b>상환 우선순위</b>: 금리가 높은 부채부터 갚으면 총이자가 가장 적습니다. 잔액이 작은 부채부터 갚아 건수를 줄이는 방법도 있습니다.<br>
+    · <b>수입 대비 상환 비율</b>: 최근 3개월 평균 수입 대비 월 상환액입니다. 은행 대출 심사에 쓰는 DSR 기준(40%)을 참고해 30% 이하 양호, 40% 초과는 부담이 큰 편으로 표시합니다.<br>
+    · <b>예상 완제 시점·남은 이자</b>: 현재 금리와 월 상환액이 그대로 유지된다는 가정의 추정치입니다. 만기일시 상환은 만기일까지의 이자만 계산합니다.<br>
+    · <b>순자산</b>: 이 앱에 기록된 목표 적립액에서 부채를 뺀 값이라, 부동산 등 다른 자산은 포함되지 않습니다.</div></div>`;
+  return h;
+}
+function debtCard(d) {
+  const c = debtCur(d), base = debtBase(d), p = base ? (base - c) / base * 100 : 0, po = payoff(d);
+  const poTxt = po.done ? '완제' : po.never ? '이자보다 적음' : po.unknown ? '상환액 입력 필요' : `${po.date.slice(0, 7)} (${po.n}개월)`;
+  return `<div class="goal" style="--tc:var(--debt)">
+    <div class="gh"><b>${esc(d.name)}</b>${po.done ? '<span class="badge b-done">완제</span>' : ''}${po.never ? '<span class="badge b-late">상환액 점검</span>' : ''}<span class="badge b-debt">${esc(d.kind)}</span></div>
+    <div class="gm">${won(c)} <span class="sub">남음 / 최초 ${won(base)}</span></div>
+    ${pbar(p, 'var(--debt)')}
+    <div class="gi"><span>상환률 ${p.toFixed(1)}%</span><span>${d.lender ? esc(d.lender) + ' · ' : ''}${METHOD[d.method] || ''}</span></div>
+    <div class="gs"><div>금리<b>연 ${+d.rate || 0}%</b></div><div>월 상환액<b>${po.done ? '-' : won(debtPay(d))}</b></div><div>예상 완제<b>${poTxt}</b></div></div>
+    <div class="gs" style="margin-top:6px"><div>만기일<b>${d.maturity || '-'}</b></div><div>낸 이자 (기록)<b>${won(debtPaidInterest(d))}</b></div><div>남은 이자 (추정)<b>${po.interest != null ? won(po.interest) : '-'}</b></div></div>
+    ${d.memo ? `<div class="gmemo">${esc(d.memo)}</div>` : ''}
+    <div class="ga"><button class="btn sm" style="background:var(--debt)" onclick="repayDlg('${d.id}')">+ 상환</button><button class="btn sm ghost" onclick="debtDlg('${d.id}')">수정</button><button class="btn sm danger" onclick="delDebt('${d.id}')">삭제</button></div></div>`;
+}
+function debtDlg(id) {
+  const d = id ? S.debts.find(x => x.id === id) : { name: '', kind: '신용대출', lender: '', principal: 0, balance: 0, rate: 0, method: 'annuity', payment: 0, start: todayStr(), maturity: addMonth(todayYM(), 36) + '-' + todayStr().slice(8), memo: '' };
+  const f = v => v ? Math.round(+v).toLocaleString('ko-KR') : '';
+  openDlg(`<div class="dlg"><h3>${id ? '부채 수정' : '새 부채 등록'}</h3><div class="fg">
+    <label>부채명<input id="dName" value="${esc(d.name)}" placeholder="예: 전세자금대출"></label>
+    <label>종류<select id="dKind">${DEBT_KIND.map(k => `<option ${d.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <label>금융기관·채권자<input id="dLender" value="${esc(d.lender)}" placeholder="예: 국민은행"></label>
+    <label>상환 방식<select id="dMethod" onchange="debtPreview()">${Object.entries(METHOD).map(([k, n]) => `<option value="${k}" ${d.method === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>최초 대출금(원)<input id="dPrin" inputmode="numeric" value="${f(d.principal)}" oninput="fmtInput(this);debtPreview()"></label>
+    <label>현재 잔액(원)<input id="dBal" inputmode="numeric" value="${f(id ? debtCur(d) : d.balance)}" oninput="fmtInput(this);debtPreview()" placeholder="비우면 최초 대출금"></label>
+    <label>연 금리(%)<input type="number" step="0.01" min="0" id="dRate" value="${d.rate || 0}" oninput="debtPreview()"></label>
+    <label>만기일<input type="date" id="dMat" value="${d.maturity || ''}" onchange="debtPreview()"></label>
+    <label>대출 시작일<input type="date" id="dStart" value="${d.start || ''}"></label>
+    <label>월 상환액(원)<input id="dPay" inputmode="numeric" value="${f(d.payment)}" oninput="fmtInput(this)" placeholder="아래 계산값 적용 가능"></label>
+    <label class="wide">메모<input id="dMemo" value="${esc(d.memo)}"></label>
+  </div><div class="calc" id="dCalc"></div>
+  <div class="acts"><button class="btn ghost" onclick="closeDlg()">취소</button><button class="btn" onclick="saveDebt('${id || ''}')">저장</button></div></div>`);
+  debtPreview();
+}
+function debtFormObj() {
+  const prin = parse($('#dPrin').value), bal = parse($('#dBal').value) || prin;
+  return { name: $('#dName').value.trim(), kind: $('#dKind').value, lender: $('#dLender').value.trim(), method: $('#dMethod').value, principal: prin || bal, balance: bal, rate: +$('#dRate').value || 0, maturity: $('#dMat').value, start: $('#dStart').value, payment: parse($('#dPay').value), memo: $('#dMemo').value.trim() };
+}
+function debtPreview() {
+  const o = debtFormObj();
+  if (!o.balance) { $('#dCalc').textContent = '잔액, 금리, 만기일을 입력하면 월 상환액을 계산해 드립니다.'; return; }
+  if (o.method !== 'bullet' && !o.maturity) { $('#dCalc').textContent = '월 상환액을 계산하려면 만기일을 입력하세요.'; return; }
+  const sp = Math.ceil(suggestPayment(Object.assign({ id: '__tmp' }, o)));
+  const note = o.method === 'equal' ? ' (첫 달 기준, 이후 점차 줄어듦)' : o.method === 'bullet' ? ' (매달 이자만 내고 만기에 원금 상환)' : '';
+  $('#dCalc').innerHTML = `${METHOD[o.method]} 기준 예상 월 상환액 <b style="color:var(--ink)">${won(sp)}</b>${note} <button class="btn sm ghost" onclick="document.getElementById('dPay').value='${sp.toLocaleString('ko-KR')}'">월 상환액에 적용</button>`;
+}
+function saveDebt(id) {
+  const o = debtFormObj();
+  if (!o.name) return toast('부채명을 입력하세요');
+  if (!o.balance) return toast('최초 대출금 또는 현재 잔액을 입력하세요');
+  if (o.method === 'bullet' && !o.maturity) return toast('만기일시 상환은 만기일이 필요합니다');
+  if (id) {
+    const d = S.debts.find(x => x.id === id);
+    o.balance += debtRepaid(d);
+    Object.assign(d, o);
+    S.tx.forEach(t => { if (t.debtId === id) t.category = o.name; });
+  } else S.debts.push(Object.assign({ id: uid() }, o));
+  save(); closeDlg(); render(); toast(id ? '부채를 수정했습니다' : '부채를 등록했습니다');
+}
+function delDebt(id) {
+  const d = S.debts.find(x => x.id === id), n = debtTx(d).length;
+  if (!confirm(`'${d.name}' 부채를 삭제할까요?` + (n ? `\n관련 상환 내역 ${n}건도 함께 삭제됩니다.` : ''))) return;
+  S.debts = S.debts.filter(x => x.id !== id); S.tx = S.tx.filter(t => t.debtId !== id);
+  save(); render(); toast('삭제했습니다');
+}
+function repayDlg(id) {
+  const d = S.debts.find(x => x.id === id), B = debtCur(d);
+  const amt = Math.round(debtPay(d)), it = Math.min(amt, Math.round(B * (+d.rate || 0) / 1200));
+  openDlg(`<div class="dlg"><h3>${esc(d.name)} 상환</h3><div class="fg">
+    <label>총 상환액(원)<input id="rAmt" inputmode="numeric" value="${amt ? amt.toLocaleString('ko-KR') : ''}" oninput="fmtInput(this);repayPreview(${B})"></label>
+    <label>그중 이자(원)<input id="rInt" inputmode="numeric" value="${it ? it.toLocaleString('ko-KR') : ''}" oninput="fmtInput(this);repayPreview(${B})"></label>
+    <label>상환일<input type="date" id="rDate" value="${todayStr()}"></label>
+    <label>메모<input id="rMemo" placeholder="예: 정기 상환, 중도상환"></label></div>
+    <div class="calc" id="rCalc"></div>
+    <div class="acts"><button class="btn ghost" onclick="closeDlg()">취소</button><button class="btn" style="background:var(--debt)" onclick="saveRepay('${id}')">상환 기록</button></div></div>`);
+  repayPreview(B);
+}
+function repayPreview(B) {
+  const a = parse($('#rAmt').value), i = parse($('#rInt').value);
+  $('#rCalc').innerHTML = i > a ? '이자가 총 상환액보다 클 수 없습니다.' : `원금 상환 <b style="color:var(--ink)">${won(a - i)}</b> · 이자 ${won(i)} → 상환 후 잔액 <b style="color:var(--ink)">${won(Math.max(0, B - (a - i)))}</b><br>이자 기본값은 현재 잔액 × 월 금리로 추정한 값입니다. 실제 납부 내역에 맞게 고쳐 주세요.`;
+}
+function saveRepay(id) {
+  const d = S.debts.find(x => x.id === id), a = parse($('#rAmt').value), i = parse($('#rInt').value), date = $('#rDate').value;
+  if (!a || !date) return toast('상환액과 날짜를 입력하세요');
+  if (i > a) return toast('이자가 상환액보다 클 수 없습니다');
+  S.tx.push({ id: uid(), ts: Date.now(), date, type: 'debt', debtId: id, category: d.name, amount: a, interest: i, memo: $('#rMemo').value.trim() });
+  save(); closeDlg(); render(); toast(`${d.name} ${won(a)} 상환 기록`);
+}
+
 /* ================= 설정·백업 ================= */
 function vSettings() {
   const catBox = (type, label) => `<div class="card"><h3>${label} 분류</h3>
@@ -563,7 +741,7 @@ function vSettings() {
   <div class="card mt"><h3>기타</h3><div class="inline" style="flex-wrap:wrap">
     <button class="btn ghost" onclick="loadSample()">샘플 데이터 불러오기</button>
     <button class="btn danger" onclick="resetAll()">전체 데이터 초기화</button></div>
-    <p class="tip" style="margin-top:10px">현재 저장된 데이터: 거래 ${S.tx.length}건 · 목표 ${S.goals.length}개 · 예산 ${Object.keys(S.budgets).length}개 분류</p></div>`;
+    <p class="tip" style="margin-top:10px">현재 저장된 데이터: 거래 ${S.tx.length}건 · 목표 ${S.goals.length}개 · 부채 ${S.debts.length}건 · 예산 ${Object.keys(S.budgets).length}개 분류</p></div>`;
 }
 function addCat(type) {
   const el = $('#nc-' + type), v = el.value.trim();
@@ -582,7 +760,7 @@ function download(name, text, mime) {
 function exportJSON() { download(`자금플래너_백업_${todayStr()}.json`, JSON.stringify(S, null, 2), 'application/json'); toast('백업 파일을 내려받았습니다'); }
 function exportCSV() {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const rows = [['날짜', '구분', '분류/목표', '금액', '메모']].concat([...S.tx].sort((a, b) => a.date.localeCompare(b.date)).map(t => [t.date, TYPE[t.type], t.category, t.amount, t.memo || '']));
+  const rows = [['날짜', '구분', '분류/목표/부채', '금액', '이자(부채 상환)', '메모']].concat([...S.tx].sort((a, b) => a.date.localeCompare(b.date)).map(t => [t.date, TYPE[t.type], t.category, t.amount, t.type === 'debt' ? (t.interest || 0) : '', t.memo || '']));
   download(`자금플래너_거래내역_${todayStr()}.csv`, '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv');
 }
 function importJSON(input) {
@@ -618,6 +796,11 @@ function loadSample() {
     { id: uid(), name: '노후 자금', target: 300000000, date: addMonth(now, 300) + '-01', term: 'auto', initial: 20000000, rate: 5, priority: 'mid', vehicle: '연금저축·IRP', memo: '세액공제 한도 활용' }
   ];
   const monthly = [400000, 250000, 500000, 600000, 300000];
+  N.debts = [
+    { id: uid(), name: '전세자금대출', kind: '전세자금대출', lender: '국민은행', principal: 80000000, balance: 80000000, rate: 4.2, method: 'bullet', payment: 280000, start: addMonth(now, -14) + '-10', maturity: addMonth(now, 10) + '-10', memo: '만기 시 연장 또는 상환 검토' },
+    { id: uid(), name: '신용대출', kind: '신용대출', lender: '신한은행', principal: 12000000, balance: 9600000, rate: 6.5, method: 'annuity', payment: 368000, start: addMonth(now, -10) + '-20', maturity: addMonth(now, 26) + '-20', memo: '금리가 높아 우선 상환 대상' }
+  ];
+  let cb = 9600000;
   const add = (ym, d, type, category, amount, memo, goalId) => {
     if (ym === now && d > today) return;
     const t = { id: uid(), ts: 0, date: ym + '-' + String(d).padStart(2, '0'), type, category, amount, memo: memo || '' };
@@ -640,6 +823,11 @@ function loadSample() {
     if (rnd() > 0.55) add(ym, 22, 'expense', '의료·건강', R(20000, 90000), '병원');
     if (rnd() > 0.65) add(ym, 17, 'expense', '경조사', 100000, '축의금');
     N.goals.forEach((g, i) => add(ym, 26, 'saving', g.name, monthly[i], '정기 적립', g.id));
+    if (!(ym === now && 20 > today)) {
+      const [d1, d2] = N.debts, it = Math.round(cb * 0.065 / 12); cb -= 368000 - it;
+      N.tx.push({ id: uid(), ts: 0, date: ym + '-20', type: 'debt', debtId: d1.id, category: d1.name, amount: 280000, interest: 280000, memo: '월 이자' });
+      N.tx.push({ id: uid(), ts: 0, date: ym + '-20', type: 'debt', debtId: d2.id, category: d2.name, amount: 368000, interest: it, memo: '정기 상환' });
+    }
   }
   N.budgets = { '식비': 600000, '주거·관리비': 380000, '통신': 100000, '교통': 150000, '생활용품': 100000, '의료·건강': 80000, '교육': 150000, '문화·여가': 200000, '경조사': 100000, '보험': 180000 };
   S = N; save(); cur = now; go('dash'); toast('샘플 데이터를 불러왔습니다');
