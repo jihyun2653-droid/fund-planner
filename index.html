@@ -114,12 +114,22 @@ dialog::backdrop{background:rgba(15,30,22,.45)}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#1f2a24;color:#fff;padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;pointer-events:none;z-index:100}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 30px}
+.sync{border:0;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.sync.local{background:rgba(255,255,255,.16);color:#e3f1ea}
+.sync.ok{background:#d1fadf;color:#05603a}
+.sync.warn{background:#fef0c7;color:#93370d}
+.cloud{border-color:#b7dcc9;background:linear-gradient(180deg,#f1f9f4,#fff 70%)}
+.cloud p{line-height:1.6}
+.ledger-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.cl-err{color:var(--exp);font-size:13px;background:#fdf0ee;border-radius:8px;padding:8px 10px;margin:8px 0}
+.gate{text-align:center;padding:40px 20px}.gate p{color:var(--sub);line-height:1.7}.gate .inline{justify-content:center;flex-wrap:wrap}
 </style>
 </head>
 <body>
 <header>
   <h1>자금 플래너<small>가계부 · 단기/중기/장기 자금 계획</small></h1>
   <nav id="nav"></nav>
+  <button id="sync" class="sync local" onclick="go('settings')" title="저장 방식 · 공유 설정"></button>
   <div class="month">
     <button onclick="shiftMonth(-1)" title="이전 달">‹</button>
     <input type="month" id="monthPick" onchange="if(this.value){cur=this.value;render()}">
@@ -127,7 +137,7 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 30px}
   </div>
 </header>
 <main id="view"></main>
-<footer>데이터는 이 브라우저(localStorage)에만 저장됩니다. [설정·백업] 메뉴에서 정기적으로 백업하세요.</footer>
+<footer id="foot"></footer>
 <dialog id="dlg"><div id="dlgBody"></div></dialog>
 <div id="toast"></div>
 
@@ -158,7 +168,10 @@ function load() {
   } catch (e) {}
   return blank();
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+function save() {
+  if (CL.mode === 'cloud') { if (CL.ready) cloudPush(); else toast('공유 장부에 연결된 뒤 저장할 수 있습니다'); return; }
+  localStorage.setItem(KEY, JSON.stringify(S));
+}
 
 let S = load();
 let view = 'dash';
@@ -277,6 +290,16 @@ const VIEWS = [['dash', '대시보드'], ['ledger', '가계부'], ['budget', '�
 function go(v) { view = v; editingId = null; render(); window.scrollTo(0, 0); }
 function shiftMonth(k) { cur = addMonth(cur, k); render(); }
 function render() {
+  CL.pendingRender = false;
+  badge();
+  $('#foot').textContent = CL.mode === 'cloud'
+    ? '공유 장부 모드: 데이터가 Firebase에 저장되고 초대된 멤버에게 실시간으로 동기화됩니다.'
+    : '데이터는 이 브라우저(localStorage)에만 저장됩니다. [설정·백업]에서 백업하거나, 공유 가계부를 만들어 함께 쓸 수 있습니다.';
+  if (view === 'settings' && !CL.F && !CL.loading && !CL.loadErr) loadFB().then(render, fbLoadFail);
+  if (CL.mode === 'cloud' && !CL.ready && view !== 'settings') {
+    $('#nav').innerHTML = VIEWS.map(([k, n]) => `<button class="${view === k ? 'on' : ''}" onclick="go('${k}')">${n}</button>`).join('');
+    $('#view').innerHTML = gateHtml(); return;
+  }
   $('#nav').innerHTML = VIEWS.map(([k, n]) => `<button class="${view === k ? 'on' : ''}" onclick="go('${k}')">${n}</button>`).join('');
   $('#monthPick').value = cur;
   const f = { dash: vDash, ledger: vLedger, budget: vBudget, plan: vPlan, debt: vDebt, settings: vSettings }[view];
@@ -730,9 +753,11 @@ function vSettings() {
   const catBox = (type, label) => `<div class="card"><h3>${label} 분류</h3>
     <div class="chips">${S.cats[type].map(c => `<span class="chip">${esc(c)}<button title="삭제" onclick="delCat('${type}', this.dataset.c)" data-c="${esc(c)}">×</button></span>`).join('')}</div>
     <div class="inline"><input id="nc-${type}" placeholder="새 분류 이름" onkeydown="if(event.key==='Enter')addCat('${type}')"><button class="btn sm" onclick="addCat('${type}')">추가</button></div></div>`;
-  return `<div class="grid g2">${catBox('income', '수입')}${catBox('expense', '지출')}</div>
+  const cc = cloudCard();
+  if (CL.mode === 'cloud' && !CL.ready) return cc;
+  return cc + `<div class="grid g2 mt">${catBox('income', '수입')}${catBox('expense', '지출')}</div>
   <div class="card mt"><h3>데이터 백업 · 복원</h3>
-    <p class="tip">모든 데이터는 이 브라우저에만 저장됩니다. 브라우저 기록을 지우거나 다른 PC에서 쓰려면 백업 파일(JSON)을 내려받아 두었다가 복원하세요.</p>
+    <p class="tip">${CL.mode === 'cloud' ? '지금은 공유 장부 데이터를 보고 있습니다. 백업 파일을 내려받으면 공유 장부 내용이 저장되고, 불러오기를 하면 공유 장부 내용이 바뀝니다(모든 멤버에게 반영).' : '모든 데이터는 이 브라우저에만 저장됩니다. 브라우저 기록을 지우거나 다른 PC에서 쓰려면 백업 파일(JSON)을 내려받아 두었다가 복원하세요.'}</p>
     <div class="inline" style="flex-wrap:wrap">
       <button class="btn" onclick="exportJSON()">백업 파일 내려받기 (JSON)</button>
       <label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:14px">백업 파일 불러오기<input type="file" accept=".json" onchange="importJSON(this)" hidden></label>
@@ -770,20 +795,20 @@ function importJSON(input) {
     try {
       const d = JSON.parse(rd.result);
       if (!Array.isArray(d.tx) || !Array.isArray(d.goals)) throw 0;
-      if (!confirm('현재 데이터를 백업 파일 내용으로 바꿀까요?')) return;
+      if (!confirm('현재 데이터를 백업 파일 내용으로 바꿀까요?' + sharedNote())) return;
       S = Object.assign(blank(), d); save(); render(); toast('복원했습니다');
     } catch (e) { toast('올바른 백업 파일이 아닙니다'); }
   };
   rd.readAsText(f);
 }
 function resetAll() {
-  if (!confirm('모든 거래, 예산, 목표를 삭제합니다. 계속할까요?')) return;
+  if (!confirm('모든 거래, 예산, 목표를 삭제합니다. 계속할까요?' + sharedNote())) return;
   S = blank(); save(); cur = todayYM(); go('dash'); toast('초기화했습니다');
 }
 
 /* ================= 샘플 데이터 ================= */
 function loadSample() {
-  if ((S.tx.length || S.goals.length) && !confirm('현재 데이터를 지우고 샘플 데이터를 불러올까요?')) return;
+  if ((S.tx.length || S.goals.length) && !confirm('현재 데이터를 지우고 샘플 데이터를 불러올까요?' + sharedNote())) return;
   let seed = 11; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
   const R = (a, b) => Math.round((a + rnd() * (b - a)) / 1000) * 1000;
   const now = todayYM(), today = +todayStr().slice(8);
@@ -832,6 +857,356 @@ function loadSample() {
   N.budgets = { '식비': 600000, '주거·관리비': 380000, '통신': 100000, '교통': 150000, '생활용품': 100000, '의료·건강': 80000, '교육': 150000, '문화·여가': 200000, '경조사': 100000, '보험': 180000 };
   S = N; save(); cur = now; go('dash'); toast('샘플 데이터를 불러왔습니다');
 }
+
+/* ================= 공유 가계부 (Firebase 실시간 동기화) ================= */
+const FB_VER = '10.14.1';
+const FB_CFG = {
+  apiKey: 'AIzaSyBmeISwopbR7IZhqQCcMOKPZaBzseYjpac',
+  authDomain: 'fund-planner-shared.firebaseapp.com',
+  projectId: 'fund-planner-shared',
+  storageBucket: 'fund-planner-shared.firebasestorage.app',
+  messagingSenderId: '953863540856',
+  appId: '1:953863540856:web:c12492be8e98f35b56dd8d'
+};
+const MODE_KEY = 'fundplanner.mode', LEDGER_KEY = 'fundplanner.ledger';
+const CL = {
+  mode: localStorage.getItem(MODE_KEY) === 'cloud' ? 'cloud' : 'local',
+  ledgerId: localStorage.getItem(LEDGER_KEY) || '',
+  F: null, auth: null, db: null, loading: false, loadErr: '',
+  user: undefined, uid: null,
+  ledger: null, months: {}, gotMain: false, gotMonths: false, ready: false,
+  meta: { main: {}, months: {} }, unsub: [],
+  list: null, listLoading: false, err: '', pendingRender: false
+};
+const sharedNote = () => CL.mode === 'cloud' ? '\n\n※ 공유 장부입니다. 모든 멤버의 화면에서도 똑같이 바뀝니다.' : '';
+const myEmail = () => String(CL.user?.email || '').toLowerCase();
+const cleanObj = o => JSON.parse(JSON.stringify(o));
+const byId = (a, b) => String(a.id).localeCompare(String(b.id));
+function canon(v) {
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+function errMsg(e) {
+  const c = e && e.code || '';
+  if (c.includes('permission-denied')) return '권한이 없습니다';
+  if (c.includes('unavailable')) return '서버에 연결할 수 없습니다(인터넷 연결 확인)';
+  if (c.includes('popup-blocked')) return '팝업이 차단되었습니다';
+  if (c.includes('unauthorized-domain')) return '허용되지 않은 주소에서 실행 중입니다';
+  if (c.includes('network-request-failed')) return '네트워크 오류';
+  return (e && e.message) || String(e);
+}
+
+async function loadFB() {
+  if (CL.F) return CL.F;
+  if (CL._p) return CL._p;
+  CL.loading = true;
+  CL._p = (async () => {
+    const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+    const [A, U, D] = await Promise.all(['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => import(base + f)));
+    const app = A.initializeApp(FB_CFG);
+    CL.auth = U.getAuth(app);
+    CL.db = D.initializeFirestore(app, { ignoreUndefinedProperties: true });
+    CL.F = Object.assign({}, A, U, D);
+    U.onAuthStateChanged(CL.auth, onUser);
+    CL.loading = false; CL.loadErr = '';
+    return CL.F;
+  })();
+  return CL._p;
+}
+function fbLoadFail(e) {
+  CL.loading = false; CL._p = null;
+  CL.loadErr = '공유 기능을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침하세요. (' + errMsg(e) + ')';
+  render();
+}
+
+function onUser(u) {
+  const uid = u ? u.uid : null;
+  if (uid === CL.uid && CL.user !== undefined) return;
+  CL.user = u || null; CL.uid = uid; CL.err = '';
+  cloudStop(); CL.list = null;
+  if (u) {
+    if (CL.mode === 'cloud' && CL.ledgerId) cloudStart(CL.ledgerId);
+    else fetchLedgers();
+  }
+  render();
+}
+
+async function cloudLogin() {
+  try {
+    const F = await loadFB();
+    const p = new F.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    await F.signInWithPopup(CL.auth, p);
+  } catch (e) {
+    const c = e && e.code || '';
+    if (c.includes('popup-closed') || c.includes('cancelled-popup')) return;
+    if (c.includes('popup-blocked') && CL.F) {
+      toast('팝업이 차단되어 페이지 이동 방식으로 로그인합니다');
+      return CL.F.signInWithRedirect(CL.auth, new CL.F.GoogleAuthProvider());
+    }
+    toast('로그인 실패: ' + errMsg(e));
+  }
+}
+async function cloudLogout() {
+  if (!confirm('로그아웃할까요?' + (CL.mode === 'cloud' ? '\n이 브라우저 전용(로컬) 데이터 화면으로 돌아갑니다. 공유 장부 데이터는 그대로 남습니다.' : ''))) return;
+  cloudStop();
+  if (CL.mode === 'cloud') { CL.mode = 'local'; localStorage.setItem(MODE_KEY, 'local'); S = load(); }
+  await CL.F.signOut(CL.auth);
+  toast('로그아웃했습니다');
+}
+
+async function fetchLedgers() {
+  const F = CL.F; if (!F || !CL.user) return;
+  CL.listLoading = true;
+  try {
+    const q = F.query(F.collection(CL.db, 'ledgers'), F.where('members', 'array-contains', myEmail()));
+    const snap = await F.getDocs(q);
+    CL.list = snap.docs.map(d => ({ id: d.id, name: d.data().name, owner: d.data().owner, members: d.data().members || [] }));
+  } catch (e) { CL.list = []; CL.err = '공유 장부 목록을 불러오지 못했습니다: ' + errMsg(e); }
+  CL.listLoading = false;
+  if (view === 'settings' && !$('#dlg').open) render();
+}
+
+function cloudStop() {
+  CL.unsub.forEach(f => { try { f(); } catch (e) {} });
+  CL.unsub = []; CL.ready = false; CL.gotMain = CL.gotMonths = false; CL.ledger = null; CL.months = {};
+}
+function cloudStart(id) {
+  const F = CL.F; cloudStop();
+  CL.ledgerId = id; CL.err = '';
+  const ref = F.doc(CL.db, 'ledgers', id);
+  CL.unsub.push(F.onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+    CL.meta.main = { cache: snap.metadata.fromCache, pend: snap.metadata.hasPendingWrites };
+    if (!snap.exists()) { if (!snap.metadata.fromCache) cloudFail('공유 장부를 찾을 수 없습니다. 소유자가 삭제했을 수 있습니다.'); return; }
+    const d = snap.data(), first = !CL.gotMain;
+    const changed = first || canon(d) !== canon(CL.ledger);
+    CL.ledger = d; CL.gotMain = true;
+    if (changed) applyCloud(!first && !snap.metadata.hasPendingWrites); else badge();
+  }, e => cloudFail(e.code && e.code.includes('permission-denied')
+      ? `이 공유 장부를 열 수 없습니다. 소유자가 장부를 삭제했거나 멤버에서 제외되었을 수 있습니다. 함께 쓰려면 소유자에게 지금 로그인한 이메일(${myEmail()})로 초대를 요청하세요.`
+      : '공유 장부 연결 오류: ' + errMsg(e))));
+  CL.unsub.push(F.onSnapshot(F.collection(CL.db, 'ledgers', id, 'months'), { includeMetadataChanges: true }, snap => {
+    CL.meta.months = { cache: snap.metadata.fromCache, pend: snap.metadata.hasPendingWrites };
+    const ch = snap.docChanges(), first = !CL.gotMonths;
+    ch.forEach(c => { if (c.type === 'removed') delete CL.months[c.doc.id]; else CL.months[c.doc.id] = c.doc.data(); });
+    CL.gotMonths = true;
+    if (first || ch.length) applyCloud(!first && ch.length > 0 && !snap.metadata.hasPendingWrites); else badge();
+  }, e => cloudFail('거래 내역 연결 오류: ' + errMsg(e))));
+  badge();
+}
+function cloudFail(msg) {
+  cloudStop();
+  CL.err = msg; CL.ledgerId = ''; localStorage.removeItem(LEDGER_KEY);
+  fetchLedgers();
+  render();
+}
+
+/* 서버 데이터 → 화면 상태(S) */
+function applyCloud(remote) {
+  if (!CL.gotMain || !CL.gotMonths) return;
+  const L = CL.ledger, tx = [];
+  Object.values(CL.months).forEach(m => Object.values(m || {}).forEach(t => { if (t && t.id) tx.push(t); }));
+  S = cleanObj(Object.assign(blank(), {
+    tx,
+    goals: Object.values(L.goals || {}).sort(byId),
+    debts: Object.values(L.debts || {}).sort(byId),
+    budgets: L.budgets || {},
+    cats: (L.cats && Array.isArray(L.cats.income) && Array.isArray(L.cats.expense)) ? L.cats : clone(DEF_CAT)
+  }));
+  const wasReady = CL.ready; CL.ready = true;
+  if (!wasReady) { render(); toast(`'${L.name}' 공유 장부에 연결했습니다`); return; }
+  if (remote) toast('다른 멤버의 변경 내용을 반영했습니다');
+  softRender();
+}
+
+/* 화면 상태(S) → 서버: 마지막 서버 상태와 비교해서 바뀐 항목만 저장 */
+function cloudPush() {
+  const F = CL.F, db = CL.db, id = CL.ledgerId, L = CL.ledger || {};
+  const upd = [];
+  const mapDiff = (field, arr, base) => {
+    const cur = {}; arr.forEach(o => { if (o && o.id) cur[o.id] = cleanObj(o); });
+    Object.keys(cur).forEach(k => { if (!base[k] || canon(base[k]) !== canon(cur[k])) upd.push(new F.FieldPath(field, k), cur[k]); });
+    Object.keys(base).forEach(k => { if (!cur[k]) upd.push(new F.FieldPath(field, k), F.deleteField()); });
+  };
+  mapDiff('goals', S.goals, L.goals || {});
+  mapDiff('debts', S.debts, L.debts || {});
+  const bb = L.budgets || {}, nb = S.budgets || {};
+  Object.keys(nb).forEach(k => { if (k && bb[k] !== nb[k]) upd.push(new F.FieldPath('budgets', k), nb[k]); });
+  Object.keys(bb).forEach(k => { if (!(k in nb)) upd.push(new F.FieldPath('budgets', k), F.deleteField()); });
+  if (canon(L.cats || null) !== canon(S.cats)) upd.push('cats', cleanObj(S.cats));
+
+  const baseTx = {};
+  Object.entries(CL.months).forEach(([ym, m]) => Object.entries(m || {}).forEach(([k, t]) => { baseTx[k] = { ym, t }; }));
+  const ch = {}, seen = new Set();
+  const put = (ym, k, v) => { (ch[ym] = ch[ym] || {})[k] = v; };
+  S.tx.forEach(t => {
+    const ym = String(t.date || '').slice(0, 7);
+    if (!t.id || !/^\d{4}-\d{2}$/.test(ym)) return;
+    seen.add(t.id);
+    const c = cleanObj(t), b = baseTx[t.id];
+    if (b && b.ym !== ym) put(b.ym, t.id, F.deleteField());
+    if (!b || b.ym !== ym || canon(b.t) !== canon(c)) put(ym, t.id, c);
+  });
+  Object.entries(baseTx).forEach(([k, b]) => { if (!seen.has(k)) put(b.ym, k, F.deleteField()); });
+
+  const ops = [];
+  if (upd.length) ops.push(b => b.update(F.doc(db, 'ledgers', id), ...upd));
+  Object.entries(ch).forEach(([ym, data]) => ops.push(b =>
+    b.set(F.doc(db, 'ledgers', id, 'months', ym), data, { mergeFields: Object.keys(data).map(k => new F.FieldPath(k)) })));
+  if (!ops.length) return;
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = F.writeBatch(db);
+    ops.slice(i, i + 400).forEach(f => f(b));
+    b.commit().catch(e => { toast('공유 장부 저장 실패: ' + errMsg(e)); badge(); });
+  }
+  badge();
+}
+
+async function createLedger() {
+  const F = CL.F, me = myEmail(); if (!F || !me) return;
+  const name = prompt('공유 장부 이름을 입력하세요', '우리집 가계부');
+  if (name === null) return;
+  if (!confirm(`지금 이 브라우저의 데이터(거래 ${S.tx.length}건 · 목표 ${S.goals.length}개 · 부채 ${S.debts.length}건)를 새 공유 장부의 시작 데이터로 올립니다.\n이 브라우저의 로컬 데이터는 따로 그대로 남습니다. 계속할까요?`)) return;
+  try {
+    toast('공유 장부를 만드는 중…');
+    const ref = F.doc(F.collection(CL.db, 'ledgers'));
+    const toMap = a => Object.fromEntries(a.filter(o => o && o.id).map(o => [o.id, cleanObj(o)]));
+    await F.setDoc(ref, { name: name.trim() || '공유 가계부', owner: me, members: [me], createdAt: Date.now(),
+      budgets: cleanObj(S.budgets || {}), cats: cleanObj(S.cats), goals: toMap(S.goals), debts: toMap(S.debts) });
+    const by = {};
+    S.tx.forEach(t => { const ym = String(t.date || '').slice(0, 7); if (t.id && /^\d{4}-\d{2}$/.test(ym)) (by[ym] = by[ym] || {})[t.id] = cleanObj(t); });
+    const ent = Object.entries(by);
+    for (let i = 0; i < ent.length; i += 400) {
+      const b = F.writeBatch(CL.db);
+      ent.slice(i, i + 400).forEach(([ym, d]) => b.set(F.doc(CL.db, 'ledgers', ref.id, 'months', ym), d));
+      await b.commit();
+    }
+    openLedger(ref.id, true);
+  } catch (e) { toast('공유 장부 만들기 실패: ' + errMsg(e)); }
+}
+function openLedger(id, created) {
+  CL.mode = 'cloud'; localStorage.setItem(MODE_KEY, 'cloud'); localStorage.setItem(LEDGER_KEY, id);
+  S = blank(); cloudStart(id); view = 'settings'; render();
+  if (created) setTimeout(() => toast('공유 장부를 만들었습니다. 아래에서 함께 쓸 사람의 Google 이메일을 초대하세요'), 1500);
+}
+function useLocal() {
+  if (!confirm('이 브라우저 전용(로컬) 데이터로 전환할까요?\n공유 장부는 그대로 남아 있고, 언제든 다시 열 수 있습니다.')) return;
+  cloudStop(); CL.mode = 'local'; CL.ledgerId = ''; CL.err = '';
+  localStorage.setItem(MODE_KEY, 'local'); localStorage.removeItem(LEDGER_KEY);
+  S = load(); fetchLedgers(); render(); toast('로컬 데이터로 전환했습니다');
+}
+async function addMember() {
+  const el = $('#cmEmail'), e = el.value.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return toast('이메일 주소를 확인하세요');
+  if ((CL.ledger.members || []).includes(e)) return toast('이미 멤버입니다');
+  try {
+    await CL.F.updateDoc(CL.F.doc(CL.db, 'ledgers', CL.ledgerId), { members: CL.F.arrayUnion(e) });
+    toast(`${e} 님을 멤버로 추가했습니다`);
+  } catch (err) { toast('초대 실패: ' + errMsg(err)); }
+}
+async function removeMember(e) {
+  if (!confirm(`${e} 님을 공유 장부에서 제외할까요?\n제외하면 즉시 이 장부를 볼 수 없게 됩니다.`)) return;
+  try { await CL.F.updateDoc(CL.F.doc(CL.db, 'ledgers', CL.ledgerId), { members: CL.F.arrayRemove(e) }); toast('멤버에서 제외했습니다'); }
+  catch (err) { toast('제외 실패: ' + errMsg(err)); }
+}
+async function renameLedger() {
+  const n = prompt('새 장부 이름', CL.ledger.name || ''); if (!n || !n.trim()) return;
+  try { await CL.F.updateDoc(CL.F.doc(CL.db, 'ledgers', CL.ledgerId), { name: n.trim() }); } catch (e) { toast('변경 실패: ' + errMsg(e)); }
+}
+async function deleteLedger() {
+  const L = CL.ledger;
+  if (!confirm(`'${L.name}' 공유 장부를 완전히 삭제할까요?\n모든 멤버가 더 이상 볼 수 없고 되돌릴 수 없습니다.\n(필요하면 먼저 [백업 파일 내려받기]를 하세요)`)) return;
+  if (prompt(`삭제하려면 장부 이름 '${L.name}'을(를) 그대로 입력하세요`) !== L.name) return toast('이름이 일치하지 않아 취소했습니다');
+  const F = CL.F, id = CL.ledgerId, yms = Object.keys(CL.months);
+  try {
+    cloudStop();
+    for (let i = 0; i < yms.length; i += 400) {
+      const b = F.writeBatch(CL.db); yms.slice(i, i + 400).forEach(ym => b.delete(F.doc(CL.db, 'ledgers', id, 'months', ym))); await b.commit();
+    }
+    await F.deleteDoc(F.doc(CL.db, 'ledgers', id));
+    CL.mode = 'local'; CL.ledgerId = ''; localStorage.setItem(MODE_KEY, 'local'); localStorage.removeItem(LEDGER_KEY);
+    S = load(); fetchLedgers(); render(); toast('공유 장부를 삭제했습니다');
+  } catch (e) { toast('삭제 실패: ' + errMsg(e)); cloudStart(id); }
+}
+
+/* 입력 중에는 화면을 갈아엎지 않고, 입력이 끝나면 반영 */
+function fieldFocused() {
+  const a = document.activeElement;
+  return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.closest('#view, #dlg'));
+}
+function formBusy() {
+  return $('#dlg').open || fieldFocused() || (view === 'ledger' && (editingId || ($('#tAmt') && $('#tAmt').value)));
+}
+function softRender() {
+  if (!formBusy()) return render();
+  CL.pendingRender = true;
+  if (view === 'ledger' && $('#txTable') && !$('#dlg').open) drawTxTable();
+  badge();
+}
+function flushRender() { if (CL.pendingRender && !formBusy()) render(); }
+
+function badge() {
+  const b = $('#sync'); if (!b) return;
+  let t, c;
+  if (CL.mode !== 'cloud') { t = '로컬 저장 · 공유하기'; c = 'local'; }
+  else if (!CL.ready) { t = CL.err ? '공유 연결 오류' : CL.user === null ? '공유: 로그인 필요' : '공유 장부 연결 중…'; c = 'warn'; }
+  else {
+    const off = CL.meta.main.cache || CL.meta.months.cache, pend = CL.meta.main.pend || CL.meta.months.pend;
+    t = (off ? '오프라인(연결되면 저장)' : pend ? '저장 중…' : '실시간 공유 중') + ' · ' + (CL.ledger.name || '');
+    c = off || pend ? 'warn' : 'ok';
+  }
+  b.textContent = t; b.className = 'sync ' + c;
+}
+
+function gateHtml() {
+  let msg, btn = '';
+  if (CL.loadErr) msg = CL.loadErr;
+  else if (CL.err) { msg = CL.err; btn = `<button class="btn" onclick="go('settings')">다른 장부 선택</button>`; }
+  else if (!CL.F || CL.user === undefined) msg = '공유 장부에 연결하는 중입니다…';
+  else if (!CL.user) { msg = '공유 장부를 보려면 초대받은 Google 계정으로 로그인하세요.'; btn = `<button class="btn" onclick="cloudLogin()">Google 계정으로 로그인</button>`; }
+  else msg = '공유 장부 데이터를 불러오는 중입니다…';
+  return `<div class="card gate"><h2>공유 가계부</h2><p>${esc(msg)}</p>
+    <div class="inline">${btn}<button class="btn ghost" onclick="useLocal()">이 브라우저 전용(로컬) 데이터 보기</button></div></div>`;
+}
+
+function cloudCard() {
+  const me = myEmail();
+  let h = `<div class="card cloud"><div class="row-between"><h3>공유 가계부 (실시간 동기화)</h3>${CL.user ? `<span class="tip">${esc(me)} 로그인 · <a href="#" onclick="cloudLogout();return false">로그아웃</a></span>` : ''}</div>`;
+  if (CL.loadErr) h += `<div class="cl-err">${esc(CL.loadErr)}</div>`;
+  if (CL.err) h += `<div class="cl-err">${esc(CL.err)}</div>`;
+  if (CL.loadErr) return h + '</div>';
+  if (!CL.F || CL.user === undefined) return h + '<p class="tip">공유 기능을 불러오는 중…</p></div>';
+  if (!CL.user) {
+    return h + `<p class="tip">Google 계정으로 로그인하면, 초대한 사람끼리 같은 가계부를 실시간으로 함께 쓸 수 있습니다.<br>
+      공유 장부는 <b>멤버로 초대된 Google 계정만</b> 열 수 있고, 링크만 아는 사람은 볼 수 없습니다.</p>
+      <button class="btn" onclick="cloudLogin()">Google 계정으로 로그인</button>
+      ${CL.mode === 'cloud' ? `<button class="btn ghost" onclick="useLocal()">로컬 데이터 보기</button>` : ''}</div>`;
+  }
+  if (CL.mode === 'cloud' && CL.ledgerId) {
+    if (!CL.ready) return h + `<p class="tip">공유 장부 데이터를 불러오는 중…</p><button class="btn ghost" onclick="useLocal()">로컬 데이터 보기</button></div>`;
+    const L = CL.ledger, owner = L.owner === me, mem = L.members || [];
+    h += `<p>현재 공유 장부: <b>${esc(L.name)}</b> <button class="btn sm ghost" onclick="renameLedger()">이름 변경</button><br><span class="tip">소유자 ${esc(L.owner)} · 멤버 ${mem.length}명 · 수정하면 멤버 화면에 바로 반영됩니다</span></p>
+      <div class="chips">${mem.map(m => `<span class="chip">${esc(m)}${m === L.owner ? ' (소유자)' : ''}${m === me ? ' (나)' : ''}${owner && m !== L.owner ? `<button title="멤버 제외" data-m="${esc(m)}" onclick="removeMember(this.dataset.m)">×</button>` : ''}</span>`).join('')}</div>`;
+    if (owner) h += `<div class="inline"><input id="cmEmail" type="email" placeholder="함께 쓸 사람의 Google 이메일 (예: name@gmail.com)" onkeydown="if(event.key==='Enter')addMember()" style="flex:1;min-width:220px"><button class="btn sm" onclick="addMember()">멤버 초대</button></div>
+      <p class="tip">초대 방법: ① 상대방의 Google 이메일을 추가 → ② 이 페이지 링크를 보내기 → ③ 상대방이 [설정·백업]에서 그 이메일로 로그인 후 [이 장부 열기]</p>`;
+    else h += `<p class="tip">멤버 초대·제외는 소유자(${esc(L.owner)})만 할 수 있습니다.</p>`;
+    h += `<div class="inline" style="flex-wrap:wrap;margin-top:10px"><button class="btn sm ghost" onclick="useLocal()">이 브라우저 전용(로컬) 데이터로 전환</button>${owner ? `<button class="btn sm danger" onclick="deleteLedger()">공유 장부 삭제</button>` : ''}</div>`;
+    return h + '</div>';
+  }
+  const local = CL.mode !== 'cloud';
+  h += local ? `<p class="tip">지금은 <b>이 브라우저 전용(로컬) 데이터</b>를 쓰고 있습니다. 공유 장부를 열거나 새로 만들 수 있습니다.</p>`
+    : `<p class="tip">열 공유 장부를 선택하거나, 로컬 데이터로 돌아가세요.</p>`;
+  if (CL.listLoading || CL.list === null) h += '<p class="tip">참여 중인 공유 장부를 확인하는 중…</p>';
+  else if (CL.list.length) h += CL.list.map(l => `<div class="ledger-row"><div><b>${esc(l.name)}</b><div class="tip">소유자 ${esc(l.owner)} · 멤버 ${l.members.length}명</div></div><button class="btn sm" onclick="openLedger('${esc(l.id)}')">이 장부 열기</button></div>`).join('');
+  else h += '<p class="tip">참여 중인 공유 장부가 없습니다. 새로 만들거나, 소유자에게 이 이메일로 초대해 달라고 요청하세요.</p>';
+  h += `<div class="inline" style="margin-top:10px;flex-wrap:wrap">${local ? `<button class="btn ghost" onclick="createLedger()">현재 데이터로 새 공유 장부 만들기</button>` : `<button class="btn ghost" onclick="useLocal()">로컬 데이터 보기</button>`}<button class="btn sm ghost" onclick="fetchLedgers().then(render)">목록 새로고침</button></div>`;
+  return h + '</div>';
+}
+
+$('#dlg').addEventListener('close', () => setTimeout(flushRender, 0));
+document.addEventListener('focusout', () => setTimeout(flushRender, 80));
+if (CL.mode === 'cloud') { S = blank(); loadFB().catch(fbLoadFail); }
 
 render();
 </script>
