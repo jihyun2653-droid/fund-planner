@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자금 플래너 | 가계부 & 단기·중기·장기 자금 계획</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#1f2a24;--sub:#66736b;--line:#e1e7e3;--pri:#1b6b4f;--pri2:#e3f1ea;--inc:#2563eb;--exp:#dc4c3e;--sav:#d98a1c;--short:#0ea5a4;--mid:#6366f1;--long:#b45309}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard","Malgun Gothic","맑은 고딕",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{background:var(--pri);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:10;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+header h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.3px}
+header h1 small{font-weight:400;opacity:.75;font-size:12px;margin-left:6px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:transparent;border:0;color:#cfe5da;padding:8px 14px;border-radius:8px;font-size:14px;cursor:pointer;font-family:inherit}
+nav button:hover{color:#fff}
+nav button.on{background:rgba(255,255,255,.17);color:#fff;font-weight:700}
+.month{margin-left:auto;display:flex;align-items:center;gap:6px}
+.month button{background:rgba(255,255,255,.15);border:0;color:#fff;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:15px}
+.month input{border:0;border-radius:8px;padding:6px 8px;font-family:inherit;font-size:13.5px}
+main{max-width:1200px;margin:0 auto;padding:20px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:900px){.g4,.g3,.g2{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.g4,.g3,.g2{grid-template-columns:1fr}.month{margin-left:0}}
+.mt{margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 12px;font-size:15px}
+.kpi .lb{color:var(--sub);font-size:12.5px;display:flex;align-items:center}
+.kpi .v{font-size:22px;font-weight:800;margin-top:6px;letter-spacing:-.3px}
+.kpi .s{font-size:12px;color:var(--sub);margin-top:4px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.dot.inc{background:var(--inc)}.dot.exp{background:var(--exp)}.dot.sav{background:var(--sav)}.dot.pri{background:var(--pri)}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:9px;padding:9px 16px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:#fff;color:var(--exp);border:1px solid #f3c6c1}
+.btn.sm{padding:6px 10px;font-size:12.5px}
+.row-between{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.row-between h3{margin:0}
+.form{display:grid;grid-template-columns:150px 130px 170px 150px 1fr auto auto;gap:10px;align-items:end}
+@media(max-width:1000px){.form{grid-template-columns:1fr 1fr}}
+label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--sub)}
+input,select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;min-width:0}
+input:focus,select:focus{outline:2px solid var(--pri2);border-color:var(--pri)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;color:var(--sub);font-weight:600;padding:9px 8px;border-bottom:1px solid var(--line);background:#fafcfb;white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid #eef2ef;vertical-align:middle}
+tr:hover td{background:#fafcfb}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:700;background:#f6f9f7}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.b-income{background:#e8efff;color:var(--inc)}.b-expense{background:#fdecea;color:var(--exp)}.b-saving{background:#fdf3e3;color:var(--sav)}
+.b-done{background:#dcfce7;color:#166534}.b-late{background:#fee2e2;color:#991b1b}
+.pr-high{background:#fde2e1;color:#b42318}.pr-mid{background:#eef2f6;color:#475467}.pr-low{background:#f2f4f7;color:#98a2b3}
+.amt-income{color:var(--inc)}.amt-expense{color:var(--exp)}.amt-saving{color:var(--sav)}
+.pbar{height:8px;background:#edf1ee;border-radius:6px;overflow:hidden}
+.pbar>i{display:block;height:100%;border-radius:6px}
+.sub{color:var(--sub)}
+.filters{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;background:#eef2ef;border-radius:9px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:13px;color:var(--sub)}
+.seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--sub);justify-content:center;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.donut{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.donut .lg{flex:1;min-width:180px}
+.donut .lg div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:13px;border-bottom:1px dashed #eef2ef}
+.donut .lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.term{border:1px solid var(--line);border-top:4px solid var(--tc);border-radius:12px;padding:14px}
+.term .tt{font-weight:800;font-size:15px;color:var(--tc)}
+.term .tt span{font-weight:400;font-size:12px;color:var(--sub);margin-left:4px}
+.term .big{font-size:17px;font-weight:700;margin:10px 0 8px}
+.term .s{font-size:12.5px;color:var(--sub);margin-top:8px}
+.term .s b{color:var(--ink)}
+.check{margin-top:14px;padding:12px 14px;border-radius:10px;font-size:13.5px;line-height:1.6}
+.check.ok{background:#e7f5ee;color:#14532d}.check.warn{background:#fdf1e3;color:#7c3d0a}.check.info{background:#eef2f6;color:#344054}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+@media(max-width:1000px){.cols{grid-template-columns:1fr}}
+.colh{display:flex;justify-content:space-between;align-items:baseline;padding:10px 4px;border-bottom:3px solid var(--tc);margin-bottom:12px}
+.colh b{font-size:16px;color:var(--tc)}.colh span{font-size:12px;color:var(--sub)}
+.goal{border:1px solid var(--line);border-left:4px solid var(--tc);border-radius:12px;padding:14px;background:#fff;margin-bottom:12px}
+.goal .gh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.goal .gh b{font-size:15px;margin-right:auto}
+.goal .gm{margin:10px 0 6px;font-size:18px;font-weight:800}
+.goal .gm span.sub{font-size:13px;font-weight:400}
+.goal .gi{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:6px;gap:8px;flex-wrap:wrap}
+.goal .gs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;background:#f7faf8;border-radius:9px;padding:9px}
+.goal .gs div{font-size:11.5px;color:var(--sub);display:flex;flex-direction:column;gap:2px}
+.goal .gs b{font-size:13px;color:var(--ink)}
+.goal .gmemo{font-size:12px;color:var(--sub);margin-top:8px}
+.goal .ga{display:flex;gap:6px;margin-top:12px}
+.tip{font-size:12.5px;color:var(--sub);line-height:1.7}
+.tip b{color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{background:var(--pri2);color:var(--pri);padding:5px 6px 5px 11px;border-radius:20px;font-size:12.5px}
+.chip button{border:0;background:none;color:inherit;cursor:pointer;font-size:13px;padding:0 4px}
+.inline{display:flex;gap:6px}
+.bin{width:130px;text-align:right}
+dialog{border:0;border-radius:16px;padding:0;width:min(540px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(15,30,22,.45)}
+.dlg{padding:22px}.dlg h3{margin:0 0 16px;font-size:17px}
+.dlg .fg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dlg .fg .wide{grid-column:1/-1}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.dlg .calc{margin-top:12px;font-size:12.5px;background:#f7faf8;border-radius:9px;padding:10px;color:var(--sub)}
+.empty{color:var(--sub);text-align:center;padding:30px 10px}
+.welcome{text-align:center;padding:40px 20px}
+.welcome h2{margin:0 0 8px}
+.welcome p{color:var(--sub);margin:0 0 20px;line-height:1.7}
+.welcome .inline{justify-content:center}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#1f2a24;color:#fff;padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;pointer-events:none;z-index:100}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>자금 플래너<small>가계부 · 단기/중기/장기 자금 계획</small></h1>
+  <nav id="nav"></nav>
+  <div class="month">
+    <button onclick="shiftMonth(-1)" title="이전 달">‹</button>
+    <input type="month" id="monthPick" onchange="if(this.value){cur=this.value;render()}">
+    <button onclick="shiftMonth(1)" title="다음 달">›</button>
+  </div>
+</header>
+<main id="view"></main>
+<footer>데이터는 이 브라우저(localStorage)에만 저장됩니다. [설정·백업] 메뉴에서 정기적으로 백업하세요.</footer>
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<div id="toast"></div>
+
+<script>
+/* ================= 데이터 ================= */
+const KEY = 'fundplanner.v1';
+const DEF_CAT = {
+  income: ['급여', '상여', '부수입', '금융수입', '기타수입'],
+  expense: ['식비', '주거·관리비', '통신', '교통', '생활용품', '의료·건강', '교육', '문화·여가', '경조사', '보험', '대출상환', '기타지출']
+};
+const TERM = {
+  short: { n: '단기', d: '1년 이내', c: 'var(--short)', hex: '#0ea5a4', tip: '비상금, 여행, 경조사 등 · CMA·파킹통장·자유적금처럼 바로 꺼낼 수 있는 곳' },
+  mid:   { n: '중기', d: '1~5년',   c: 'var(--mid)',   hex: '#6366f1', tip: '차량, 결혼, 전세금 등 · 정기적금·예금·채권처럼 원금 안정성이 높은 곳' },
+  long:  { n: '장기', d: '5년 이상', c: 'var(--long)',  hex: '#b45309', tip: '주택, 노후, 자녀 교육 등 · 연금저축·IRP·ETF처럼 장기 복리 효과를 누릴 수 있는 곳' }
+};
+const PR = { high: '우선순위 높음', mid: '보통', low: '낮음' };
+const TYPE = { income: '수입', expense: '지출', saving: '목표 적립' };
+const PAL = ['#1b6b4f','#2563eb','#dc4c3e','#d98a1c','#7c3aed','#0ea5a4','#db2777','#65a30d','#0891b2','#a16207','#64748b','#9333ea'];
+
+const clone = o => JSON.parse(JSON.stringify(o));
+function blank() { return { tx: [], budgets: {}, goals: [], cats: clone(DEF_CAT) }; }
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.tx)) return Object.assign(blank(), s);
+  } catch (e) {}
+  return blank();
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+
+let S = load();
+let view = 'dash';
+let cur = todayYM();
+let editingId = null;
+const lf = { type: 'all', q: '' };
+
+/* ================= 유틸 ================= */
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const parse = v => +String(v ?? '').replace(/[^\d]/g, '') || 0;
+const won = n => (n < 0 ? '-' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
+function man(n) {
+  const a = Math.abs(n), s = n < 0 ? '-' : '';
+  if (a >= 1e8) return s + (a / 1e8).toFixed(a >= 1e9 ? 0 : 1).replace(/\.0$/, '') + '억';
+  if (a >= 1e4) return s + Math.round(a / 1e4).toLocaleString('ko-KR') + '만';
+  return s + Math.round(a).toLocaleString('ko-KR');
+}
+function todayStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function todayYM() { return todayStr().slice(0, 7); }
+function addMonth(ym, k) {
+  let [y, m] = ym.split('-').map(Number); m += k;
+  while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; }
+  return y + '-' + String(m).padStart(2, '0');
+}
+function ymLabel(ym) { return ym.slice(0, 4) + '년 ' + (+ym.slice(5)) + '월'; }
+function fmtInput(el) { const v = el.value.replace(/[^\d]/g, ''); el.value = v ? (+v).toLocaleString('ko-KR') : ''; }
+function pbar(p, col) { return `<div class="pbar"><i style="width:${Math.max(0, Math.min(100, p))}%;background:${col}"></i></div>`; }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2000); }
+function openDlg(h) { $('#dlgBody').innerHTML = h; $('#dlg').showModal(); }
+function closeDlg() { $('#dlg').close(); }
+
+/* ================= 계산 ================= */
+const monthTx = ym => S.tx.filter(t => t.date.slice(0, 7) === ym);
+function sums(ym) {
+  const r = { inc: 0, exp: 0, sav: 0 };
+  monthTx(ym).forEach(t => { if (t.type === 'income') r.inc += t.amount; else if (t.type === 'expense') r.exp += t.amount; else r.sav += t.amount; });
+  return r;
+}
+function monthsLeft(date) {
+  const [y1, m1, d1] = todayStr().split('-').map(Number);
+  const [y2, m2, d2] = date.split('-').map(Number);
+  let m = (y2 - y1) * 12 + (m2 - m1); if (d2 < d1) m -= 1;
+  return Math.max(0, m);
+}
+const goalCur = g => (+g.initial || 0) + S.tx.filter(t => t.type === 'saving' && t.goalId === g.id).reduce((a, t) => a + t.amount, 0);
+function termOf(g) {
+  if (g.term && g.term !== 'auto') return g.term;
+  const m = monthsLeft(g.date);
+  return m <= 12 ? 'short' : m <= 60 ? 'mid' : 'long';
+}
+/* 목표일까지 필요한 월 적립액 (연수익률 월복리 반영) */
+function reqMonthly(g) {
+  const c = goalCur(g); if (c >= g.target) return 0;
+  const n = Math.max(1, monthsLeft(g.date));
+  const r = (+g.rate || 0) / 100 / 12;
+  if (r === 0) return (g.target - c) / n;
+  const f = Math.pow(1 + r, n);
+  return Math.max(0, (g.target - c * f) * r / (f - 1));
+}
+/* 최근 3개월 평균 여유자금 (수입 - 지출) */
+function avgSurplus() {
+  let tot = 0, c = 0;
+  for (let k = 0; k < 3; k++) { const s = sums(addMonth(cur, -k)); if (s.inc || s.exp) { tot += s.inc - s.exp; c++; } }
+  return c ? tot / c : 0;
+}
+/* 직전 3개월 분류별 평균 지출 */
+function avgByCat() {
+  const m = {}; let c = 0;
+  for (let k = 1; k <= 3; k++) {
+    const L = monthTx(addMonth(cur, -k)); if (!L.length) continue; c++;
+    L.filter(t => t.type === 'expense').forEach(t => m[t.category] = (m[t.category] || 0) + t.amount);
+  }
+  if (c) Object.keys(m).forEach(k => m[k] /= c);
+  return m;
+}
+
+/* ================= 화면 공통 ================= */
+const VIEWS = [['dash', '대시보드'], ['ledger', '가계부'], ['budget', '예산'], ['plan', '자금 계획'], ['settings', '설정·백업']];
+function go(v) { view = v; editingId = null; render(); window.scrollTo(0, 0); }
+function shiftMonth(k) { cur = addMonth(cur, k); render(); }
+function render() {
+  $('#nav').innerHTML = VIEWS.map(([k, n]) => `<button class="${view === k ? 'on' : ''}" onclick="go('${k}')">${n}</button>`).join('');
+  $('#monthPick').value = cur;
+  const f = { dash: vDash, ledger: vLedger, budget: vBudget, plan: vPlan, settings: vSettings }[view];
+  $('#view').innerHTML = f();
+  if (view === 'ledger') initLedger();
+}
+const kpi = (lb, v, s, cls) => `<div class="card kpi"><div class="lb"><i class="dot ${cls}"></i>${lb}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+
+/* ================= 대시보드 ================= */
+function vDash() {
+  if (!S.tx.length && !S.goals.length) {
+    return `<div class="card welcome"><h2>자금 플래너에 오신 것을 환영합니다</h2>
+      <p>수입·지출을 기록하고, 단기(1년 이내)·중기(1~5년)·장기(5년 이상) 자금 목표를 세워<br>매달 얼마를 모아야 하는지, 지금 계획이 현실적인지 한눈에 확인할 수 있습니다.</p>
+      <div class="inline"><button class="btn" onclick="loadSample()">샘플 데이터로 둘러보기</button><button class="btn ghost" onclick="go('plan')">목표부터 세우기</button><button class="btn ghost" onclick="go('ledger')">가계부 바로 쓰기</button></div></div>`;
+  }
+  const s = sums(cur);
+  const bud = S.cats.expense.reduce((a, c) => a + (+S.budgets[c] || 0), 0);
+  const rate = s.inc ? (s.inc - s.exp) / s.inc * 100 : 0;
+  const left = s.inc - s.exp - s.sav;
+  let h = `<div class="grid g4">
+    ${kpi('수입', won(s.inc), ymLabel(cur) + ' 총 수입', 'inc')}
+    ${kpi('지출', won(s.exp), bud ? `예산 ${won(bud)} 중 ${Math.round(s.exp / bud * 100)}% 사용` : '예산 미설정', 'exp')}
+    ${kpi('목표 적립', won(s.sav), `저축 여력 ${rate.toFixed(1)}% (수입 대비 수입-지출)`, 'sav')}
+    ${kpi('남은 여유자금', won(left), '수입 - 지출 - 목표 적립', left < 0 ? 'exp' : 'pri')}
+  </div>
+  <div class="grid g2 mt">
+    <div class="card"><h3>최근 6개월 수입·지출 추이</h3>${barChart()}</div>
+    <div class="card"><h3>${ymLabel(cur)} 지출 구성</h3>${donut()}</div>
+  </div>`;
+  h += planSummary();
+  // 예산 경고 + 최근 거래
+  const spent = {}; monthTx(cur).filter(t => t.type === 'expense').forEach(t => spent[t.category] = (spent[t.category] || 0) + t.amount);
+  const warn = S.cats.expense.filter(c => +S.budgets[c] && spent[c] > S.budgets[c] * 0.8)
+    .map(c => ({ c, b: +S.budgets[c], s: spent[c] })).sort((a, b) => b.s / b.b - a.s / a.b);
+  const recent = [...monthTx(cur)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  h += `<div class="grid g2 mt">
+    <div class="card"><div class="row-between"><h3>예산 주의 항목 (80% 이상 사용)</h3><button class="btn sm ghost" onclick="go('budget')">예산 관리 →</button></div>
+      ${warn.length ? warn.map(w => { const p = w.s / w.b * 100; return `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><b>${esc(w.c)}</b><span class="${p > 100 ? 'amt-expense' : ''}">${won(w.s)} / ${won(w.b)} (${p.toFixed(0)}%)</span></div>${pbar(p, p > 100 ? 'var(--exp)' : 'var(--sav)')}</div>`; }).join('') : `<div class="empty">${bud ? '모든 항목이 예산 범위 안에 있습니다.' : '예산을 설정하면 초과 위험 항목을 알려드립니다.'}</div>`}
+    </div>
+    <div class="card"><div class="row-between"><h3>최근 거래</h3><button class="btn sm ghost" onclick="go('ledger')">가계부 →</button></div>
+      ${recent.length ? `<table><tbody>${recent.map(t => `<tr><td class="sub">${t.date.slice(5)}</td><td><span class="badge b-${t.type}">${TYPE[t.type]}</span></td><td>${esc(t.category)}${t.memo ? ` <span class="sub">· ${esc(t.memo)}</span>` : ''}</td><td class="num amt-${t.type}">${t.type === 'income' ? '+' : '-'}${won(t.amount)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">이번 달 거래가 없습니다.</div>'}
+    </div></div>`;
+  return h;
+}
+
+function barChart() {
+  const ms = []; for (let k = 5; k >= 0; k--) ms.push(addMonth(cur, -k));
+  const data = ms.map(m => Object.assign({ m }, sums(m)));
+  const max = Math.max(1, ...data.map(d => Math.max(d.inc, d.exp + d.sav)));
+  const W = 560, H = 230, pl = 52, pb = 26, pt = 10, ch = H - pb - pt, gw = (W - pl - 10) / 6;
+  let g = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4, y = pt + ch - ch * i / 4;
+    g += `<line x1="${pl}" x2="${W - 10}" y1="${y}" y2="${y}" stroke="#eef2ef"/><text x="${pl - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#8a968f">${man(v)}</text>`;
+  }
+  data.forEach((d, i) => {
+    const x = pl + i * gw + gw / 2, bw = Math.min(24, gw / 3), base = pt + ch;
+    const hI = ch * d.inc / max, hE = ch * d.exp / max, hS = ch * d.sav / max;
+    g += `<rect x="${x - bw - 2}" y="${base - hI}" width="${bw}" height="${hI}" rx="3" fill="#2563eb"><title>수입 ${won(d.inc)}</title></rect>`;
+    g += `<rect x="${x + 2}" y="${base - hE}" width="${bw}" height="${hE}" fill="#dc4c3e"><title>지출 ${won(d.exp)}</title></rect>`;
+    g += `<rect x="${x + 2}" y="${base - hE - hS}" width="${bw}" height="${hS}" fill="#d98a1c"><title>목표 적립 ${won(d.sav)}</title></rect>`;
+    const on = d.m === cur;
+    g += `<text x="${x}" y="${H - 7}" text-anchor="middle" font-size="11.5" fill="${on ? '#1b6b4f' : '#66736b'}" font-weight="${on ? 700 : 400}">${+d.m.slice(5)}월</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>
+    <div class="legend"><span><i style="background:#2563eb"></i>수입</span><span><i style="background:#dc4c3e"></i>지출</span><span><i style="background:#d98a1c"></i>목표 적립</span></div>`;
+}
+
+function donut() {
+  const m = {}; monthTx(cur).filter(t => t.type === 'expense').forEach(t => m[t.category] = (m[t.category] || 0) + t.amount);
+  const arr = Object.entries(m).sort((a, b) => b[1] - a[1]);
+  const tot = arr.reduce((a, b) => a + b[1], 0);
+  if (!tot) return '<div class="empty">이번 달 지출 내역이 없습니다.</div>';
+  const r = 62, C = 2 * Math.PI * r; let off = 0, svg = '';
+  arr.forEach(([k, v], i) => {
+    const len = C * v / tot;
+    svg += `<circle r="${r}" cx="90" cy="90" fill="none" stroke="${PAL[i % PAL.length]}" stroke-width="26" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 90 90)"><title>${esc(k)} ${won(v)}</title></circle>`;
+    off += len;
+  });
+  svg += `<text x="90" y="86" text-anchor="middle" font-size="11" fill="#66736b">총 지출</text><text x="90" y="105" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2a24">${man(tot)}</text>`;
+  const lg = arr.slice(0, 8).map(([k, v], i) => `<div><span><i style="background:${PAL[i % PAL.length]}"></i>${esc(k)}</span><span>${won(v)} <span class="sub">${(v / tot * 100).toFixed(0)}%</span></span></div>`).join('');
+  return `<div class="donut"><svg viewBox="0 0 180 180" width="180" height="180">${svg}</svg><div class="lg">${lg}${arr.length > 8 ? `<div class="sub">외 ${arr.length - 8}개 분류</div>` : ''}</div></div>`;
+}
+
+function planSummary() {
+  const by = { short: [], mid: [], long: [] }; S.goals.forEach(g => by[termOf(g)].push(g));
+  const req = S.goals.reduce((a, g) => a + reqMonthly(g), 0), av = avgSurplus();
+  let h = `<div class="card mt"><div class="row-between"><h3>단기·중기·장기 자금 계획 현황</h3><button class="btn sm ghost" onclick="go('plan')">계획 관리 →</button></div><div class="grid g3">`;
+  for (const k of ['short', 'mid', 'long']) {
+    const L = by[k];
+    const tg = L.reduce((a, g) => a + g.target, 0), cu = L.reduce((a, g) => a + goalCur(g), 0), rq = L.reduce((a, g) => a + reqMonthly(g), 0);
+    h += `<div class="term" style="--tc:${TERM[k].c}"><div class="tt">${TERM[k].n}<span>${TERM[k].d} · 목표 ${L.length}개</span></div>
+      <div class="big">${man(cu)} <span class="sub" style="font-size:13px;font-weight:400">/ ${man(tg)}원</span></div>
+      ${pbar(tg ? cu / tg * 100 : 0, TERM[k].c)}
+      <div class="s">달성률 <b>${tg ? (cu / tg * 100).toFixed(1) : 0}%</b> · 월 필요 적립 <b>${won(rq)}</b></div></div>`;
+  }
+  h += '</div>';
+  if (!S.goals.length) h += `<div class="check info">아직 자금 목표가 없습니다. [자금 계획]에서 목표를 추가하면 매달 모아야 할 금액을 계산해 드립니다.</div>`;
+  else if (av <= 0 && req > 0) h += `<div class="check warn">최근 3개월 평균 여유자금(수입-지출)이 <b>${won(av)}</b>입니다. 목표 달성에 매달 <b>${won(req)}</b>이 필요하므로 지출 점검이 우선입니다.</div>`;
+  else if (av >= req) h += `<div class="check ok">최근 3개월 평균 여유자금 <b>${won(av)}</b>으로 목표 달성에 필요한 월 적립 합계 <b>${won(req)}</b>을 충당할 수 있습니다. 매달 <b>${won(av - req)}</b>의 여유가 있습니다.</div>`;
+  else h += `<div class="check warn">목표 달성에 매달 <b>${won(req)}</b>이 필요하지만 최근 3개월 평균 여유자금은 <b>${won(av)}</b>입니다. 매달 <b>${won(req - av)}</b>이 부족하니 목표 기한 조정, 우선순위 재검토, 지출 절감을 검토해 보세요.</div>`;
+  return h + '</div>';
+}
+
+/* ================= 가계부 ================= */
+function vLedger() {
+  return `<div class="card"><h3 id="fTitle">거래 입력</h3>
+    <div class="form">
+      <label>날짜<input type="date" id="tDate"></label>
+      <label>구분<select id="tType" onchange="fillCat()"><option value="expense">지출</option><option value="income">수입</option><option value="saving">목표 적립</option></select></label>
+      <label id="tCatLb">분류<select id="tCat"></select></label>
+      <label>금액(원)<input id="tAmt" inputmode="numeric" placeholder="0" oninput="fmtInput(this)" onkeydown="if(event.key==='Enter')saveTx()"></label>
+      <label>메모<input id="tMemo" placeholder="선택 입력" onkeydown="if(event.key==='Enter')saveTx()"></label>
+      <button class="btn" onclick="saveTx()" id="tSave">추가</button>
+      <button class="btn ghost" id="tCancel" onclick="cancelEdit()" style="display:none">취소</button>
+    </div></div>
+  <div class="card mt"><div class="row-between"><h3>${ymLabel(cur)} 내역</h3>
+    <div class="filters"><div class="seg">${[['all', '전체'], ['income', '수입'], ['expense', '지출'], ['saving', '목표 적립']].map(([k, n]) => `<button class="${lf.type === k ? 'on' : ''}" onclick="lf.type='${k}';render()">${n}</button>`).join('')}</div>
+    <input placeholder="분류·메모 검색" value="${esc(lf.q)}" oninput="lf.q=this.value;drawTxTable()" style="width:170px"></div></div>
+    <div id="txTable" class="tablewrap"></div></div>`;
+}
+function initLedger() {
+  $('#tDate').value = cur === todayYM() ? todayStr() : cur + '-01';
+  fillCat();
+  drawTxTable();
+}
+function fillCat(sel) {
+  const t = $('#tType').value;
+  let o;
+  if (t === 'saving') o = S.goals.length ? S.goals.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('') : '<option value="">먼저 목표를 추가하세요</option>';
+  else o = S.cats[t].map(c => `<option>${esc(c)}</option>`).join('');
+  $('#tCat').innerHTML = o;
+  $('#tCatLb').firstChild.textContent = t === 'saving' ? '적립할 목표' : '분류';
+  if (sel !== undefined) $('#tCat').value = sel;
+}
+function drawTxTable() {
+  const q = lf.q.trim().toLowerCase();
+  const L = monthTx(cur).filter(t => (lf.type === 'all' || t.type === lf.type) && (!q || (t.category + ' ' + (t.memo || '')).toLowerCase().includes(q)))
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0));
+  if (!L.length) { $('#txTable').innerHTML = '<div class="empty">내역이 없습니다.</div>'; return; }
+  const sum = { income: 0, expense: 0, saving: 0 }; L.forEach(t => sum[t.type] += t.amount);
+  $('#txTable').innerHTML = `<table><thead><tr><th>날짜</th><th>구분</th><th>분류 / 목표</th><th>메모</th><th class="num">금액</th><th></th></tr></thead><tbody>
+    ${L.map(t => `<tr><td>${t.date}</td><td><span class="badge b-${t.type}">${TYPE[t.type]}</span></td><td>${esc(t.category)}</td><td class="sub">${esc(t.memo || '')}</td>
+      <td class="num amt-${t.type}">${t.type === 'income' ? '+' : '-'}${won(t.amount)}</td>
+      <td class="num"><button class="btn sm ghost" onclick="editTx('${t.id}')">수정</button> <button class="btn sm danger" onclick="delTx('${t.id}')">삭제</button></td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="6" class="num">수입 <span class="amt-income">${won(sum.income)}</span> · 지출 <span class="amt-expense">${won(sum.expense)}</span> · 목표 적립 <span class="amt-saving">${won(sum.saving)}</span> · ${L.length}건</td></tr></tfoot></table>`;
+}
+function saveTx() {
+  const type = $('#tType').value, date = $('#tDate').value, amount = parse($('#tAmt').value), memo = $('#tMemo').value.trim();
+  const catVal = $('#tCat').value;
+  if (!date) return toast('날짜를 입력하세요');
+  if (!amount) return toast('금액을 입력하세요');
+  if (type === 'saving' && !catVal) return toast('먼저 [자금 계획]에서 목표를 추가하세요');
+  const t = { id: editingId || uid(), ts: Date.now(), date, type, amount, memo };
+  if (type === 'saving') { const g = S.goals.find(x => x.id === catVal); t.goalId = g.id; t.category = g.name; }
+  else t.category = catVal;
+  if (editingId) { const i = S.tx.findIndex(x => x.id === editingId); S.tx[i] = t; toast('수정했습니다'); }
+  else { S.tx.push(t); toast(`${TYPE[type]} ${won(amount)} 추가`); }
+  save();
+  editingId = null;
+  if (date.slice(0, 7) !== cur) cur = date.slice(0, 7);
+  const keepType = type, keepDate = date;
+  render();
+  $('#tType').value = keepType; fillCat(); $('#tDate').value = keepDate; $('#tAmt').focus();
+}
+function editTx(id) {
+  const t = S.tx.find(x => x.id === id); if (!t) return;
+  editingId = id;
+  $('#tType').value = t.type; fillCat(t.type === 'saving' ? t.goalId : t.category);
+  if (t.type !== 'saving' && !S.cats[t.type].includes(t.category)) { $('#tCat').insertAdjacentHTML('beforeend', `<option>${esc(t.category)}</option>`); $('#tCat').value = t.category; }
+  $('#tDate').value = t.date; $('#tAmt').value = t.amount.toLocaleString('ko-KR'); $('#tMemo').value = t.memo || '';
+  $('#fTitle').textContent = '거래 수정'; $('#tSave').textContent = '수정 저장'; $('#tCancel').style.display = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function cancelEdit() { editingId = null; render(); }
+function delTx(id) {
+  if (!confirm('이 거래를 삭제할까요?')) return;
+  S.tx = S.tx.filter(x => x.id !== id); save(); render(); toast('삭제했습니다');
+}
+
+/* ================= 예산 ================= */
+function vBudget() {
+  const spent = {}; monthTx(cur).filter(t => t.type === 'expense').forEach(t => spent[t.category] = (spent[t.category] || 0) + t.amount);
+  const avg = avgByCat();
+  let tb = 0, ts = 0;
+  const rows = S.cats.expense.map(c => {
+    const b = +S.budgets[c] || 0, s = spent[c] || 0; tb += b; ts += s;
+    const p = b ? s / b * 100 : 0, col = p > 100 ? 'var(--exp)' : p > 80 ? 'var(--sav)' : 'var(--pri)';
+    return `<tr><td><b>${esc(c)}</b></td>
+      <td class="num"><input class="bin" value="${b ? b.toLocaleString('ko-KR') : ''}" placeholder="미설정" data-c="${esc(c)}" oninput="fmtInput(this)" onchange="setBudget(this)"></td>
+      <td class="num sub">${avg[c] ? won(avg[c]) : '-'}</td><td class="num">${won(s)}</td>
+      <td class="num ${b && s > b ? 'amt-expense' : ''}">${b ? won(b - s) : '-'}</td>
+      <td style="min-width:170px">${b ? `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1">${pbar(p, col)}</div><small>${p.toFixed(0)}%</small></div>` : '<small class="sub">예산 미설정</small>'}</td></tr>`;
+  }).join('');
+  const s = sums(cur);
+  return `<div class="grid g4">
+      ${kpi('월 예산 합계', won(tb), '매달 동일하게 적용', 'pri')}
+      ${kpi(ymLabel(cur) + ' 지출', won(ts), tb ? `예산의 ${(ts / tb * 100).toFixed(0)}% 사용` : '-', 'exp')}
+      ${kpi('예산 잔액', won(tb - ts), tb - ts < 0 ? '예산 초과' : '이번 달 남은 예산', tb - ts < 0 ? 'exp' : 'pri')}
+      ${kpi('수입 대비 예산', s.inc ? (tb / s.inc * 100).toFixed(0) + '%' : '-', s.inc ? `이번 달 수입 ${won(s.inc)} 기준` : '이번 달 수입 없음', 'inc')}
+    </div>
+    <div class="card mt"><div class="row-between"><h3>분류별 월 예산</h3><button class="btn sm ghost" onclick="fillAvgBudget()">직전 3개월 평균으로 채우기</button></div>
+    <div class="tablewrap"><table><thead><tr><th>분류</th><th class="num">월 예산</th><th class="num">직전 3개월 평균</th><th class="num">이번 달 지출</th><th class="num">잔여</th><th>사용률</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td>합계</td><td class="num">${won(tb)}</td><td></td><td class="num">${won(ts)}</td><td class="num">${won(tb - ts)}</td><td></td></tr></tfoot></table></div>
+    <p class="tip" style="margin-top:12px">금액을 입력하고 다른 곳을 클릭하면 저장됩니다. 분류는 [설정·백업]에서 추가·삭제할 수 있습니다.</p></div>`;
+}
+function setBudget(el) { const v = parse(el.value); if (v) S.budgets[el.dataset.c] = v; else delete S.budgets[el.dataset.c]; save(); render(); }
+function fillAvgBudget() {
+  const avg = avgByCat(); if (!Object.keys(avg).length) return toast('직전 3개월 지출 내역이 없습니다');
+  if (!confirm('직전 3개월 평균 지출(만원 단위 올림)로 예산을 덮어쓸까요?')) return;
+  S.cats.expense.forEach(c => { if (avg[c]) S.budgets[c] = Math.ceil(avg[c] / 10000) * 10000; });
+  save(); render(); toast('예산을 채웠습니다');
+}
+
+/* ================= 자금 계획 ================= */
+function vPlan() {
+  const tg = S.goals.reduce((a, g) => a + g.target, 0), cu = S.goals.reduce((a, g) => a + goalCur(g), 0);
+  const req = S.goals.reduce((a, g) => a + reqMonthly(g), 0), av = avgSurplus();
+  let h = `<div class="grid g4">
+    ${kpi('목표 금액 합계', won(tg), `목표 ${S.goals.length}개`, 'pri')}
+    ${kpi('현재 적립액', won(cu), tg ? `전체 달성률 ${(cu / tg * 100).toFixed(1)}%` : '-', 'sav')}
+    ${kpi('월 필요 적립 합계', won(req), '목표일까지 기대수익률 반영', 'exp')}
+    ${kpi('월 평균 여유자금', won(av), '최근 3개월 수입 - 지출', av >= req ? 'pri' : 'exp')}
+  </div>
+  <div class="row-between mt"><h3 style="font-size:16px">목표별 자금 계획</h3><button class="btn" onclick="goalDlg()">+ 목표 추가</button></div>
+  <div class="cols">`;
+  for (const k of ['short', 'mid', 'long']) {
+    const L = S.goals.filter(g => termOf(g) === k).sort((a, b) => ({ high: 0, mid: 1, low: 2 }[a.priority] - { high: 0, mid: 1, low: 2 }[b.priority]) || a.date.localeCompare(b.date));
+    const rq = L.reduce((a, g) => a + reqMonthly(g), 0);
+    h += `<div style="--tc:${TERM[k].c}"><div class="colh"><b>${TERM[k].n} <span>${TERM[k].d}</span></b><span>월 ${won(rq)}</span></div>
+      <div class="tip" style="margin:-4px 0 12px">${TERM[k].tip}</div>
+      ${L.length ? L.map(goalCard).join('') : `<div class="goal empty" style="border-style:dashed">${TERM[k].n} 목표가 없습니다</div>`}</div>`;
+  }
+  h += `</div><div class="card mt"><h3>계산 방식 안내</h3><div class="tip">
+    · <b>구분</b>: 목표일까지 남은 기간이 12개월 이하면 단기, 60개월 이하면 중기, 그 이상은 장기로 자동 분류됩니다. 목표마다 직접 지정할 수도 있습니다.<br>
+    · <b>현재 적립액</b>: 목표 등록 시 입력한 시작 금액 + 가계부의 '목표 적립' 내역 합계입니다.<br>
+    · <b>월 필요 적립</b>: 현재 적립액이 예상 연수익률로 월복리 운용된다고 가정하고, 목표일까지 목표 금액을 채우기 위해 매달 넣어야 하는 금액입니다. 수익률은 세전 가정치이므로 보수적으로 입력하세요.</div></div>`;
+  return h;
+}
+function goalCard(g) {
+  const c = goalCur(g), p = g.target ? c / g.target * 100 : 0, ml = monthsLeft(g.date), rq = reqMonthly(g), done = c >= g.target, t = termOf(g);
+  return `<div class="goal" style="--tc:${TERM[t].c}">
+    <div class="gh"><b>${esc(g.name)}</b>${done ? '<span class="badge b-done">달성</span>' : ml === 0 ? '<span class="badge b-late">기한 도래</span>' : ''}<span class="badge pr-${g.priority || 'mid'}">${PR[g.priority] || '보통'}</span></div>
+    <div class="gm">${won(c)} <span class="sub">/ ${won(g.target)}</span></div>
+    ${pbar(p, TERM[t].c)}
+    <div class="gi"><span>달성률 ${p.toFixed(1)}%</span><span>목표일 ${g.date} · ${ml}개월 남음</span></div>
+    <div class="gs"><div>월 필요 적립<b>${done ? '-' : won(rq)}</b></div><div>예상 연수익률<b>${+g.rate || 0}%</b></div><div>운용 수단<b>${esc(g.vehicle || '-')}</b></div></div>
+    ${g.memo ? `<div class="gmemo">${esc(g.memo)}</div>` : ''}
+    <div class="ga"><button class="btn sm" onclick="contribDlg('${g.id}')">+ 적립</button><button class="btn sm ghost" onclick="goalDlg('${g.id}')">수정</button><button class="btn sm danger" onclick="delGoal('${g.id}')">삭제</button></div></div>`;
+}
+function goalDlg(id) {
+  const g = id ? S.goals.find(x => x.id === id) : { name: '', target: 0, date: addMonth(todayYM(), 12) + '-01', term: 'auto', initial: 0, rate: 0, priority: 'mid', vehicle: '', memo: '' };
+  openDlg(`<div class="dlg"><h3>${id ? '목표 수정' : '새 자금 목표'}</h3><div class="fg">
+    <label class="wide">목표명<input id="gName" value="${esc(g.name)}" placeholder="예: 비상금, 자동차 교체, 주택 구입 자금"></label>
+    <label>목표 금액(원)<input id="gTarget" inputmode="numeric" value="${g.target ? (+g.target).toLocaleString('ko-KR') : ''}" oninput="fmtInput(this);calcPreview()"></label>
+    <label>목표일<input type="date" id="gDate" value="${g.date}" onchange="calcPreview()"></label>
+    <label>시작 금액(현재 보유액)<input id="gInit" inputmode="numeric" value="${g.initial ? (+g.initial).toLocaleString('ko-KR') : ''}" placeholder="0" oninput="fmtInput(this);calcPreview()"></label>
+    <label>예상 연수익률(%)<input type="number" step="0.1" min="0" id="gRate" value="${g.rate || 0}" oninput="calcPreview()"></label>
+    <label>구분<select id="gTerm" onchange="calcPreview()">${[['auto', '자동 (목표일 기준)'], ['short', '단기 (1년 이내)'], ['mid', '중기 (1~5년)'], ['long', '장기 (5년 이상)']].map(([k, n]) => `<option value="${k}" ${g.term === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>우선순위<select id="gPr">${Object.entries(PR).map(([k, n]) => `<option value="${k}" ${g.priority === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="wide">운용 수단<input id="gVeh" value="${esc(g.vehicle)}" placeholder="예: CMA, 정기적금, ETF, 연금저축"></label>
+    <label class="wide">메모<input id="gMemo" value="${esc(g.memo)}"></label>
+  </div><div class="calc" id="gCalc"></div>
+  <div class="acts"><button class="btn ghost" onclick="closeDlg()">취소</button><button class="btn" onclick="saveGoal('${id || ''}')">저장</button></div></div>`);
+  window._editGoal = id;
+  calcPreview();
+}
+function calcPreview() {
+  const id = window._editGoal;
+  const tmp = { id: id || '__new', target: parse($('#gTarget').value), date: $('#gDate').value, initial: parse($('#gInit').value), rate: +$('#gRate').value || 0, term: $('#gTerm').value };
+  if (!tmp.target || !tmp.date) { $('#gCalc').textContent = '목표 금액과 목표일을 입력하면 월 필요 적립액을 미리 계산해 드립니다.'; return; }
+  const c = goalCur(tmp), t = termOf(tmp);
+  $('#gCalc').innerHTML = `<b style="color:${TERM[t].hex}">${TERM[t].n}</b> 목표 · ${monthsLeft(tmp.date)}개월 남음 · 현재 ${won(c)} · 월 필요 적립 <b style="color:var(--ink)">${won(reqMonthly(tmp))}</b>`;
+}
+function saveGoal(id) {
+  const g = { name: $('#gName').value.trim(), target: parse($('#gTarget').value), date: $('#gDate').value, initial: parse($('#gInit').value), rate: +$('#gRate').value || 0, term: $('#gTerm').value, priority: $('#gPr').value, vehicle: $('#gVeh').value.trim(), memo: $('#gMemo').value.trim() };
+  if (!g.name) return toast('목표명을 입력하세요');
+  if (!g.target) return toast('목표 금액을 입력하세요');
+  if (!g.date) return toast('목표일을 입력하세요');
+  if (id) {
+    const o = S.goals.find(x => x.id === id); Object.assign(o, g);
+    S.tx.forEach(t => { if (t.goalId === id) t.category = g.name; });
+  } else S.goals.push(Object.assign({ id: uid() }, g));
+  save(); closeDlg(); render(); toast(id ? '목표를 수정했습니다' : '목표를 추가했습니다');
+}
+function delGoal(id) {
+  const g = S.goals.find(x => x.id === id);
+  const n = S.tx.filter(t => t.goalId === id).length;
+  if (!confirm(`'${g.name}' 목표를 삭제할까요?` + (n ? `\n관련 적립 내역 ${n}건도 함께 삭제됩니다.` : ''))) return;
+  S.goals = S.goals.filter(x => x.id !== id); S.tx = S.tx.filter(t => t.goalId !== id);
+  save(); render(); toast('삭제했습니다');
+}
+function contribDlg(id) {
+  const g = S.goals.find(x => x.id === id), rq = reqMonthly(g);
+  openDlg(`<div class="dlg"><h3>${esc(g.name)} 적립</h3><div class="fg">
+    <label>금액(원)<input id="cAmt" inputmode="numeric" value="${rq ? (Math.ceil(rq / 1000) * 1000).toLocaleString('ko-KR') : ''}" oninput="fmtInput(this)"></label>
+    <label>날짜<input type="date" id="cDate" value="${todayStr()}"></label>
+    <label class="wide">메모<input id="cMemo" placeholder="예: 3월 정기 적립"></label></div>
+    <div class="calc">현재 ${won(goalCur(g))} / 목표 ${won(g.target)} · 월 필요 적립 ${won(rq)} (금액 기본값)<br>적립 내역은 가계부에 '목표 적립'으로 기록됩니다.</div>
+    <div class="acts"><button class="btn ghost" onclick="closeDlg()">취소</button><button class="btn" onclick="saveContrib('${id}')">적립</button></div></div>`);
+}
+function saveContrib(id) {
+  const g = S.goals.find(x => x.id === id), amount = parse($('#cAmt').value), date = $('#cDate').value;
+  if (!amount || !date) return toast('금액과 날짜를 입력하세요');
+  S.tx.push({ id: uid(), ts: Date.now(), date, type: 'saving', goalId: id, category: g.name, amount, memo: $('#cMemo').value.trim() });
+  save(); closeDlg(); render(); toast(`${g.name}에 ${won(amount)} 적립`);
+}
+
+/* ================= 설정·백업 ================= */
+function vSettings() {
+  const catBox = (type, label) => `<div class="card"><h3>${label} 분류</h3>
+    <div class="chips">${S.cats[type].map(c => `<span class="chip">${esc(c)}<button title="삭제" onclick="delCat('${type}', this.dataset.c)" data-c="${esc(c)}">×</button></span>`).join('')}</div>
+    <div class="inline"><input id="nc-${type}" placeholder="새 분류 이름" onkeydown="if(event.key==='Enter')addCat('${type}')"><button class="btn sm" onclick="addCat('${type}')">추가</button></div></div>`;
+  return `<div class="grid g2">${catBox('income', '수입')}${catBox('expense', '지출')}</div>
+  <div class="card mt"><h3>데이터 백업 · 복원</h3>
+    <p class="tip">모든 데이터는 이 브라우저에만 저장됩니다. 브라우저 기록을 지우거나 다른 PC에서 쓰려면 백업 파일(JSON)을 내려받아 두었다가 복원하세요.</p>
+    <div class="inline" style="flex-wrap:wrap">
+      <button class="btn" onclick="exportJSON()">백업 파일 내려받기 (JSON)</button>
+      <label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:14px">백업 파일 불러오기<input type="file" accept=".json" onchange="importJSON(this)" hidden></label>
+      <button class="btn ghost" onclick="exportCSV()">거래 내역 엑셀용 내보내기 (CSV)</button>
+    </div></div>
+  <div class="card mt"><h3>기타</h3><div class="inline" style="flex-wrap:wrap">
+    <button class="btn ghost" onclick="loadSample()">샘플 데이터 불러오기</button>
+    <button class="btn danger" onclick="resetAll()">전체 데이터 초기화</button></div>
+    <p class="tip" style="margin-top:10px">현재 저장된 데이터: 거래 ${S.tx.length}건 · 목표 ${S.goals.length}개 · 예산 ${Object.keys(S.budgets).length}개 분류</p></div>`;
+}
+function addCat(type) {
+  const el = $('#nc-' + type), v = el.value.trim();
+  if (!v) return; if (S.cats[type].includes(v)) return toast('이미 있는 분류입니다');
+  S.cats[type].push(v); save(); render(); toast('분류를 추가했습니다');
+}
+function delCat(type, c) {
+  if (!confirm(`'${c}' 분류를 삭제할까요?\n기존 거래 내역은 그대로 남습니다.`)) return;
+  S.cats[type] = S.cats[type].filter(x => x !== c); delete S.budgets[c]; save(); render();
+}
+function download(name, text, mime) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function exportJSON() { download(`자금플래너_백업_${todayStr()}.json`, JSON.stringify(S, null, 2), 'application/json'); toast('백업 파일을 내려받았습니다'); }
+function exportCSV() {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = [['날짜', '구분', '분류/목표', '금액', '메모']].concat([...S.tx].sort((a, b) => a.date.localeCompare(b.date)).map(t => [t.date, TYPE[t.type], t.category, t.amount, t.memo || '']));
+  download(`자금플래너_거래내역_${todayStr()}.csv`, '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv');
+}
+function importJSON(input) {
+  const f = input.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (!Array.isArray(d.tx) || !Array.isArray(d.goals)) throw 0;
+      if (!confirm('현재 데이터를 백업 파일 내용으로 바꿀까요?')) return;
+      S = Object.assign(blank(), d); save(); render(); toast('복원했습니다');
+    } catch (e) { toast('올바른 백업 파일이 아닙니다'); }
+  };
+  rd.readAsText(f);
+}
+function resetAll() {
+  if (!confirm('모든 거래, 예산, 목표를 삭제합니다. 계속할까요?')) return;
+  S = blank(); save(); cur = todayYM(); go('dash'); toast('초기화했습니다');
+}
+
+/* ================= 샘플 데이터 ================= */
+function loadSample() {
+  if ((S.tx.length || S.goals.length) && !confirm('현재 데이터를 지우고 샘플 데이터를 불러올까요?')) return;
+  let seed = 11; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  const R = (a, b) => Math.round((a + rnd() * (b - a)) / 1000) * 1000;
+  const now = todayYM(), today = +todayStr().slice(8);
+  const N = blank();
+  N.goals = [
+    { id: uid(), name: '비상금 (생활비 6개월)', target: 12000000, date: addMonth(now, 8) + '-28', term: 'auto', initial: 7000000, rate: 3, priority: 'high', vehicle: 'CMA·파킹통장', memo: '월 생활비 약 200만원 × 6개월' },
+    { id: uid(), name: '여름 가족여행', target: 3000000, date: addMonth(now, 6) + '-15', term: 'auto', initial: 800000, rate: 0, priority: 'mid', vehicle: '자유적금', memo: '' },
+    { id: uid(), name: '자동차 교체', target: 30000000, date: addMonth(now, 36) + '-01', term: 'auto', initial: 6000000, rate: 3.5, priority: 'mid', vehicle: '정기적금·채권', memo: '' },
+    { id: uid(), name: '주택 구입 자금', target: 150000000, date: addMonth(now, 120) + '-01', term: 'auto', initial: 35000000, rate: 4.5, priority: 'high', vehicle: '청약통장·ETF', memo: '' },
+    { id: uid(), name: '노후 자금', target: 300000000, date: addMonth(now, 300) + '-01', term: 'auto', initial: 20000000, rate: 5, priority: 'mid', vehicle: '연금저축·IRP', memo: '세액공제 한도 활용' }
+  ];
+  const monthly = [400000, 250000, 500000, 600000, 300000];
+  const add = (ym, d, type, category, amount, memo, goalId) => {
+    if (ym === now && d > today) return;
+    const t = { id: uid(), ts: 0, date: ym + '-' + String(d).padStart(2, '0'), type, category, amount, memo: memo || '' };
+    if (goalId) t.goalId = goalId; N.tx.push(t);
+  };
+  for (let k = 5; k >= 0; k--) {
+    const ym = addMonth(now, -k);
+    add(ym, 25, 'income', '급여', 4500000, '월급');
+    if (rnd() > 0.5) add(ym, 12, 'income', '부수입', R(100000, 400000), '프리랜서');
+    if (k === 3) add(ym, 25, 'income', '상여', 2000000, '성과급');
+    add(ym, 1, 'income', '금융수입', R(10000, 40000), '예금 이자');
+    add(ym, 5, 'expense', '주거·관리비', R(320000, 380000), '관리비');
+    add(ym, 10, 'expense', '통신', 95000, '휴대폰·인터넷');
+    add(ym, 15, 'expense', '보험', 180000, '실손·종신');
+    add(ym, 3, 'expense', '교통', R(100000, 150000), '교통카드');
+    [2, 7, 11, 16, 21, 27].forEach((d, i) => add(ym, d, 'expense', '식비', R(60000, 130000), ['장보기', '외식', '배달', '장보기', '외식', '마트'][i]));
+    add(ym, 9, 'expense', '생활용품', R(40000, 120000), '생필품');
+    add(ym, 19, 'expense', '문화·여가', R(50000, 250000), '공연·취미');
+    add(ym, 8, 'expense', '교육', 150000, '학원');
+    if (rnd() > 0.55) add(ym, 22, 'expense', '의료·건강', R(20000, 90000), '병원');
+    if (rnd() > 0.65) add(ym, 17, 'expense', '경조사', 100000, '축의금');
+    N.goals.forEach((g, i) => add(ym, 26, 'saving', g.name, monthly[i], '정기 적립', g.id));
+  }
+  N.budgets = { '식비': 600000, '주거·관리비': 380000, '통신': 100000, '교통': 150000, '생활용품': 100000, '의료·건강': 80000, '교육': 150000, '문화·여가': 200000, '경조사': 100000, '보험': 180000 };
+  S = N; save(); cur = now; go('dash'); toast('샘플 데이터를 불러왔습니다');
+}
+
+render();
+</script>
+</body>
+</html>
